@@ -16,6 +16,7 @@ and edit the same work in Floti's sidebar and tabs.
   `floti-plugin.json` manifest, the `floti-` primitives and `--floti-` theme
   variables, and the `FLOTI_SERVICE_PORT` and `FLOTI_SERVICE_TOKEN` its
   service is started with.
+- Floti 3.5.0 or later to open Trackr in Floti's phone app.
 - Windows is where it is built and tested.
 - Nothing else: the service runs on the Node inside Floti and uses its built-in
   SQLite. There are no runtime dependencies.

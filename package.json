@@ -19,7 +19,7 @@
     "check": "npm run typecheck && npm test && npm run validate"
   },
   "devDependencies": {
-    "@floti-dev/plugin-sdk": "^2.0.0",
+    "@floti-dev/plugin-sdk": "^2.1.0",
     "@types/node": "^24.10.0",
     "typescript": "^5.9.3"
   }
