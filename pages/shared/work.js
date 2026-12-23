@@ -14,8 +14,11 @@
  *   project or an item. A tab is keyed by uid, so it survives a rename and a
  *   portfolio key change. Opened as a preview, as Floti opens a file on a
  *   click, the next preview takes its place; `opens` gives a link that
- *   click, and a double click that opens to stay.
+ *   click, and a double click that opens to stay. On a phone a tab is a page
+ *   pushed over this one, so a tap opens it and there is no preview.
  */
+
+import { isTouch } from './touch.js'
 
 export class ServiceError extends Error {
   /**
@@ -117,11 +120,14 @@ export function keepTab() {
 
 /**
  * The handlers that open a view the way Floti opens a file: a click previews
- * it, a double click opens it to stay. An element's `on`.
+ * it, a double click opens it to stay. On a phone a tap opens it. An
+ * element's `on`.
  *
  * @param {Opener} open
+ * @returns {Record<string, () => void>}
  */
 export function opens(open) {
+  if (isTouch()) return { click: () => void open({}) }
   return {
     click: () => void open({ preview: true }),
     dblclick: () => void open({})
@@ -139,7 +145,7 @@ export function opens(open) {
  */
 function openView(params, title, how) {
   keepTab()
-  return floti.tabs.open('view', params, { title, preview: how.preview === true })
+  return floti.tabs.open('view', params, { title, preview: how.preview === true && !isTouch() })
 }
 
 /**

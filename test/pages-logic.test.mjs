@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { age, boardColumns, carryOption, conflictNotes, defaultProject, dropBefore, epicGroups, exactIdFirst, fileOpener, linkText, listed, listOrder, liveState, moved, openCount, openableAddress, platformOf, priorityMark, refAction, refName, refSources, refTitleIsTarget, replacementStatus, sequenceLanes, sessionFolder, sessionPhrase, statusOrder, suggestKey, timeLabel, trend } from '../pages/shared/logic.js'
+import { age, boardColumns, carryOption, conflictNotes, defaultProject, dropBefore, epicGroups, exactIdFirst, fileOpener, linkText, listed, listOrder, liveState, moved, openCount, openableAddress, platformOf, priorityMark, refAction, refName, refSources, refTitleIsTarget, replacementStatus, sequenceLanes, sessionFolder, sessionPhrase, stageToShow, statusOrder, stepInStage, suggestKey, timeLabel, trend } from '../pages/shared/logic.js'
 
 describe('timeLabel', () => {
   const now = new Date(2026, 9, 7, 16, 30)
@@ -210,6 +210,11 @@ describe('refAction', () => {
 
   it('copies a file that is gone', () => {
     assert.deepEqual(refAction({ kind: 'file', target: 'C:\\code\\docs\\a.md' }, true), { via: 'copy', target: 'C:\\code\\docs\\a.md' })
+  })
+
+  it('copies a file from a page on another computer or a phone, and opens an address there', () => {
+    assert.deepEqual(refAction({ kind: 'file', target: 'C:\\code\\docs\\a.md' }, false, false), { via: 'copy', target: 'C:\\code\\docs\\a.md' })
+    assert.deepEqual(refAction({ kind: 'doc', target: 'https://www.notion.so/x' }, false, false), { via: 'browser', target: 'https://www.notion.so/x' })
   })
 })
 
@@ -435,6 +440,47 @@ describe('dropBefore', () => {
 
   it('never goes before the item being dragged', () => {
     assert.equal(dropBefore(items, 50, 2), 3)
+  })
+})
+
+describe('stageToShow', () => {
+  const stages = [
+    { uid: 11, n: 1 },
+    { uid: 12, n: 2 },
+    { uid: 13, n: 3 }
+  ]
+
+  it('is the one the person went to, while it is there', () => {
+    assert.equal(stageToShow(stages, 1, [11], 13)?.uid, 13)
+    assert.equal(stageToShow(stages, 1, [11], 99)?.uid, 11)
+  })
+
+  it('is else the one under way, when it holds any of the work shown', () => {
+    assert.equal(stageToShow(stages, 2, [11, 12], null)?.uid, 12)
+  })
+
+  it('is else the first that holds any of it', () => {
+    assert.equal(stageToShow(stages, 1, [12, 13], null)?.uid, 12)
+    assert.equal(stageToShow(stages, null, [13], null)?.uid, 13)
+  })
+
+  it('is the one under way, or the first, when nothing is in a stage', () => {
+    assert.equal(stageToShow(stages, 2, [], null)?.uid, 12)
+    assert.equal(stageToShow(stages, null, [], null)?.uid, 11)
+    assert.equal(stageToShow([], null, [], null), null)
+  })
+})
+
+describe('stepInStage', () => {
+  it('goes up before the one over it, and down by bringing the one under it before it', () => {
+    assert.deepEqual(stepInStage([1, 2, 3], 2, -1), { item: 2, before: 1 })
+    assert.deepEqual(stepInStage([1, 2, 3], 2, 1), { item: 3, before: 2 })
+  })
+
+  it('stops at the ends, and for an item that is not there', () => {
+    assert.equal(stepInStage([1, 2, 3], 1, -1), null)
+    assert.equal(stepInStage([1, 2, 3], 3, 1), null)
+    assert.equal(stepInStage([1, 2, 3], 9, 1), null)
   })
 })
 

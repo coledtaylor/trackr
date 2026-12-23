@@ -1668,3 +1668,603 @@ button.it-chip:hover {
     max-width: 38%;
   }
 }
+
+/* Touch: see shared/work.css. The panes above lay out by width; this sizes
+ * them for a finger, and lets text wrap that a desktop's narrow pane cuts. */
+
+:root[data-touch] .it .it-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .it :is(.it-hint, .it-none, .it-sub, .it-count) {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .it-h2 {
+  font-size: 17px;
+  line-height: 22px;
+}
+
+:root[data-touch] :is(.it, .it-body, .it-main, .it-aside, .it-section) {
+  min-width: 0;
+}
+
+:root[data-touch] .it-head {
+  padding: 12px 4px 16px var(--work-edge);
+}
+
+/* The page says what it is in its crumbs: the tile's room goes to the title. */
+:root[data-touch] .it-epic-tile {
+  display: none;
+}
+
+:root[data-touch] .it-crumbs {
+  min-height: 24px;
+  gap: 2px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .it-crumbs .crumb {
+  font-size: 13px;
+}
+
+:root[data-touch] :is(.it-title-text, .it-title-input) {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+:root[data-touch] .it-title-text {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: auto;
+}
+
+:root[data-touch] .it-title-edit {
+  gap: 12px;
+  padding-right: 12px;
+}
+
+:root[data-touch] .it-chips {
+  gap: 12px 8px;
+  margin-top: 6px;
+}
+
+/* 32px to look at and 44px to the touch: the space between two rows of them
+ * belongs to them. */
+:root[data-touch] .it-chip {
+  position: relative;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: normal;
+  text-align: left;
+  overflow: visible;
+}
+
+:root[data-touch] button.it-chip::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+
+:root[data-touch] button.it-chip:active {
+  background: var(--floti-active);
+}
+
+:root[data-touch] .it-chip-pick > svg:last-child {
+  color: var(--floti-fg-muted);
+}
+
+:root[data-touch] .it-span {
+  font-size: 14px;
+}
+
+:root[data-touch] .it-button {
+  height: revert-layer;
+  font-size: 14px;
+}
+
+:root[data-touch] .it-head .it-button,
+:root[data-touch] .it-head .it-more-button {
+  width: revert-layer;
+  padding: revert-layer;
+  font-size: 14px;
+}
+
+/* A word in a section's head, in place of an icon */
+:root[data-touch] .it-word {
+  color: var(--floti-accent-text);
+}
+
+:root[data-touch] .it-sec-head {
+  min-height: var(--work-touch);
+}
+
+:root[data-touch] .it-sec-head > .it-word {
+  margin-right: -14px;
+}
+
+:root[data-touch] .it-more-button {
+  color: var(--floti-fg-muted);
+}
+
+:root[data-touch] .it-more-button svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.6;
+}
+
+:root[data-touch] .it-main {
+  padding: 8px var(--work-edge) 24px;
+  gap: 20px;
+}
+
+:root[data-touch] .it .it-aside {
+  padding: 20px var(--work-edge) 24px;
+  gap: 16px;
+}
+
+:root[data-touch] .it-is-task .it-aside {
+  padding-bottom: 24px;
+}
+
+:root[data-touch] .it-prose {
+  max-width: none;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+:root[data-touch] .it-md-h {
+  font-size: 15px;
+}
+
+:root[data-touch] :is(.it-md-h1, .it-md-h2) {
+  font-size: 17px;
+}
+
+:root[data-touch] .it-md-pre {
+  font-size: 13px;
+}
+
+:root[data-touch] .it-md-table table {
+  font-size: 14px;
+}
+
+:root[data-touch] .it-md-table :is(th, td) {
+  overflow-wrap: normal;
+}
+
+/* Wide code and tables scroll in their own box, never the page. */
+:root[data-touch] :is(.it-md-pre, .it-md-table) {
+  max-width: 100%;
+  box-sizing: border-box;
+  overscroll-behavior-x: contain;
+}
+
+:root[data-touch] .it-md-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:root[data-touch] .it-empty-add {
+  min-height: var(--work-touch);
+  color: var(--floti-accent-text);
+  font-size: 15px;
+}
+
+:root[data-touch] .it-textarea {
+  max-width: none;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:root[data-touch] :is(.it-bare-input, .it-input, .it-select) {
+  font-size: 16px;
+}
+
+:root[data-touch] :is(.it-bare-input, .it-input) {
+  height: var(--work-touch);
+}
+
+:root[data-touch] .it-editor-actions {
+  gap: 8px;
+}
+
+:root[data-touch] .it-editor-actions > .it-button {
+  min-width: 88px;
+}
+
+:root[data-touch] .it-editor-actions .it-hint {
+  flex: 1 0 100%;
+  margin-left: 0;
+}
+
+/* Nothing that acts waits for a pointer to show it. */
+:root[data-touch] .it-remove {
+  opacity: 1;
+}
+
+/* Criteria: the whole row checks it. */
+:root[data-touch] .it-crit {
+  min-height: 52px;
+  gap: 14px;
+  padding: 0 0 0 14px;
+  font-size: 15px;
+}
+
+:root[data-touch] .it-check {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+:root[data-touch] .it-check::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+
+:root[data-touch] .it-check > svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-touch] .it-crit-text {
+  padding: 13px 0;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+:root[data-touch] .it-crit.is-editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+}
+
+:root[data-touch] .it-crit-add {
+  min-height: 60px;
+  padding-right: 6px;
+}
+
+:root[data-touch] .it-crit-plus {
+  width: 24px;
+}
+
+:root[data-touch] .it-crit-add > .it-button {
+  color: var(--floti-fg);
+}
+
+/* Work tracking */
+
+/* Who wrote it and when take the line under the title, with Edit at its end. */
+:root[data-touch] .it-sec-head:has(.it-from) {
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .it-sec-head:has(.it-from) > .it-word {
+  margin-left: auto;
+}
+
+:root[data-touch] .it-sec-head .it-from {
+  font-size: 13px;
+  white-space: normal;
+}
+
+:root[data-touch] .it-from-who {
+  height: auto;
+  min-height: 24px;
+}
+
+:root[data-touch] .it-stand {
+  padding: 14px;
+}
+
+:root[data-touch] .it-stand-head {
+  font-size: 15px;
+}
+
+:root[data-touch] :is(.it-stand-text, .it-stand-empty) {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-composer {
+  padding: 4px 4px 4px 14px;
+}
+
+:root[data-touch] .it-composer .it-button {
+  height: revert-layer;
+}
+
+:root[data-touch] .it-log {
+  margin-top: 8px;
+}
+
+:root[data-touch] .it-log-line {
+  gap: 2px 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:root[data-touch] .it-log-when {
+  font-size: 13px;
+}
+
+:root[data-touch] .it .it-log-ref {
+  height: auto;
+  min-height: 22px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-touch] .it-log-text {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-more {
+  min-height: var(--work-touch);
+  font-size: 15px;
+}
+
+/* Properties, dependencies, links and references */
+
+:root[data-touch] .it-props {
+  grid-template-columns: 80px minmax(0, 1fr);
+  padding: 12px 14px;
+  gap: 10px 12px;
+  font-size: 14px;
+}
+
+:root[data-touch] :is(.it-deps, .it-links, .it-order) {
+  padding: 14px 8px 8px 10px;
+}
+
+:root[data-touch] :is(.it-deps, .it-links, .it-order) .it-none {
+  padding: 4px;
+}
+
+:root[data-touch] :is(.it-dep, .it-link) {
+  gap: 0;
+}
+
+:root[data-touch] .it-other {
+  min-height: var(--work-touch);
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 8px 4px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-other-title {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+:root[data-touch] .it-other-project {
+  gap: 6px;
+  margin-left: auto;
+}
+
+:root[data-touch] .it-add-row {
+  height: auto;
+  min-height: var(--work-touch);
+  color: var(--floti-accent-text);
+  font-size: 15px;
+}
+
+:root[data-touch] .it-picker {
+  gap: 8px;
+}
+
+:root[data-touch] .it-link-main {
+  height: auto;
+  min-height: 56px;
+  gap: 12px;
+  padding: 8px 4px;
+}
+
+:root[data-touch] .it-link-icon {
+  width: 32px;
+  height: 32px;
+}
+
+:root[data-touch] .it-link-text {
+  gap: 2px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-link-text .it-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .it-link-meta {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .it-link-form {
+  gap: 10px;
+}
+
+:root[data-touch] .it-ref-name {
+  height: auto;
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .it-tag {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+:root[data-touch] .it-ref .work-grip {
+  height: var(--work-touch);
+}
+
+:root[data-touch] .it-ref-field > span {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] :is(.it-ref-check, .wf-check) {
+  min-height: var(--work-touch);
+  gap: 4px 12px;
+  font-size: 15px;
+}
+
+:root[data-touch] :is(.it-ref-check, .wf-check) input {
+  width: 22px;
+  height: 22px;
+}
+
+:root[data-touch] .it .it-ref-check .it-hint {
+  overflow: visible;
+  white-space: normal;
+}
+
+:root[data-touch] .it-prompt-button {
+  height: revert-layer;
+}
+
+:root[data-touch] .it-prompt-hint {
+  font-size: 13px;
+}
+
+:root[data-touch] .it-stamp {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* An epic's progress and tasks, and an initiative's epics */
+
+:root[data-touch] .it-progress-label {
+  font-size: 13px;
+}
+
+:root[data-touch] .it-group-head {
+  height: auto;
+  min-height: 52px;
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .it-group-name {
+  min-height: 44px;
+  font-size: 15px;
+  text-align: left;
+}
+
+:root[data-touch] .it-home-tag {
+  height: 20px;
+  font-size: 12px;
+}
+
+:root[data-touch] :is(.it-task, .in-epic) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-height: 60px;
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-task .work-priority {
+  margin-left: auto;
+}
+
+:root[data-touch] :is(.it-task-title, .in-epic-title) {
+  flex: 1 0 100%;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-right: 0;
+}
+
+:root[data-touch] :is(.it-task-title, .in-epic-title) > .work-ellip:first-child {
+  flex: 1 0 100%;
+}
+
+/* Shown above whatever the pane's width: a phone has the room under the title. */
+:root[data-touch] .it-task-title .work-chip-session {
+  display: inline-flex;
+}
+
+:root[data-touch] .it-task-title .work-waits {
+  display: inline-flex;
+}
+
+:root[data-touch] .in-epic-title > .work-swatch {
+  display: none;
+}
+
+:root[data-touch] .in-epic-progress {
+  margin-left: auto;
+}
+
+:root[data-touch] .it .in-count,
+:root[data-touch] .in-stages {
+  font-size: 13px;
+}
+
+:root[data-touch] .it-add-task-row {
+  flex-wrap: wrap;
+  padding: 4px 14px 12px;
+}
+
+:root[data-touch] .it-add-task-row .it-bare-input {
+  flex: 1 1 60%;
+}
+
+:root[data-touch] :is(.it-add-task-row .it-select, .in-join) {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+}
+
+:root[data-touch] .in-add {
+  flex-wrap: wrap;
+  padding: 4px 14px 14px;
+}
+
+:root[data-touch] .in-add .in-add-new {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .it-order-row {
+  min-height: 44px;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+  line-height: 22px;
+}
+
+:root[data-touch] .it-order-row :is(svg, .work-swatch, .it-elbow) {
+  align-self: flex-start;
+}
+
+:root[data-touch] .it-order-row svg {
+  margin-top: 4px;
+}
+
+:root[data-touch] .it-order-row .work-swatch {
+  margin-top: 7px;
+}
+
+:root[data-touch] .it-order-title {
+  font-size: 14px;
+  color: var(--floti-fg);
+}

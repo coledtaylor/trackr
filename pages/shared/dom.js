@@ -4,6 +4,7 @@
  */
 
 import { markSession } from './sessions.js'
+import { isTouch } from './touch.js'
 import { opens } from './work.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -72,6 +73,10 @@ export const ICONS = {
   chevronDown: 'M6 9l6 6 6-6',
   chevronRight: 'M9 6l6 6-6 6',
   close: 'M7 7l10 10M17 7L7 17',
+  more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  up: 'M12 19V5M6 11l6-6 6 6',
+  down: 'M12 5v14M6 13l6 6 6-6',
   session: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 9l3 3-3 3M12 15h5',
   plus: 'M12 5v14M5 12h14',
   epic: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z',
@@ -169,8 +174,28 @@ export function swatch(colour, size) {
 }
 
 /**
+ * A status's name beside its icon, on a phone: elsewhere it is the icon's
+ * tooltip.
+ *
+ * @param {{ name: string }} status
+ */
+export function statusWord(status) {
+  return isTouch() ? el('span', { class: 'work-status-word', text: status.name }) : null
+}
+
+/**
+ * A project's colour, and on a phone its name: elsewhere that is a tooltip.
+ *
+ * @param {{ name: string, colour: string }} project
+ */
+export function projectMark(project) {
+  return [swatch(project.colour, 7), isTouch() ? el('span', { class: 'work-project-word', text: project.name }) : null]
+}
+
+/**
  * One item on one line: status icon, ID, title, and the project's colour when
- * the list crosses projects.
+ * the list crosses projects. A phone puts the title on a line of its own, and
+ * names the status and the project.
  *
  * @param {import('./types.js').ItemSummary} item
  * @param {{ onOpen: import('./work.js').Opener, showProject?: boolean, current?: boolean }} options
@@ -187,9 +212,10 @@ export function itemRow(item, options) {
     [
       statusIcon(item.status, 13),
       el('span', { class: 'work-id', text: item.id }),
+      statusWord(item.status),
       item.kind === 'task' ? null : el('span', { class: 'work-kind', text: item.kind }),
       el('span', { class: 'work-ellip work-grow', text: item.title }),
-      options.showProject ? swatch(item.project.colour, 7) : null
+      ...(options.showProject ? projectMark(item.project) : [])
     ]
   )
 }
@@ -269,14 +295,31 @@ export function priorityGlyph(mark, name) {
 }
 
 /**
- * The session on a task, as a chip, muted once the session no longer runs.
+ * A priority's mark at the end of a row. On a phone, which has no tooltip,
+ * with its name.
+ *
+ * @param {{ urgent: boolean, bars: number }} mark from `priorityMark`
+ * @param {string} name
+ */
+export function rowPriority(mark, name) {
+  const glyph = priorityGlyph(mark, name)
+  if (isTouch()) glyph.append(el('span', { text: name }))
+  return glyph
+}
+
+/**
+ * The session on a task, as a chip, muted once the session no longer runs. On
+ * a phone it says what the session is doing, which is a tooltip elsewhere.
  *
  * @param {{ id: string, name: string }} session
  * @param {string} lastActive how long ago it last wrote, for the tooltip
  */
 export function sessionChip(session, lastActive) {
   return markSession(
-    el('span', { class: 'work-chip work-chip-session' }, [lineIcon(ICONS.session, 10, 2.2), el('span', { class: 'work-ellip', text: session.name })]),
+    el('span', { class: 'work-chip work-chip-session' }, [
+      lineIcon(ICONS.session, 10, 2.2),
+      el('span', { class: 'work-ellip' }, [session.name, isTouch() ? el('span', { attrs: { 'data-session-state': true } }) : null])
+    ]),
     session,
     lastActive
   )
@@ -306,12 +349,16 @@ export function epicChip(epic, withId) {
 }
 
 /**
- * "Waits on TC-123", in the warning colour.
+ * "TC-123" beside a clock, in the warning colour. On a phone "Waits on TC-123".
  *
  * @param {string[]} ids
  */
 export function waitsMark(ids) {
-  return el('span', { class: 'work-waits', title: `Waits on ${ids.join(', ')}` }, [lineIcon(ICONS.clock, 11, 2), el('span', { class: 'work-mono', text: ids.join(' ') })])
+  return el('span', { class: 'work-waits', title: `Waits on ${ids.join(', ')}` }, [
+    lineIcon(ICONS.clock, 11, 2),
+    isTouch() ? el('span', { text: 'Waits on' }) : null,
+    el('span', { class: 'work-mono', text: ids.join(' ') })
+  ])
 }
 
 /**
@@ -332,6 +379,16 @@ export function segments(counts, colour) {
     { class: 'work-segments' },
     parts.map((part) => el('span', { title: part.title, style: { flex: `${part.n} 1 0`, background: part.bg } }))
   )
+}
+
+/**
+ * The foot of a page on a phone, over what scrolls: its one action, where a
+ * thumb reaches.
+ *
+ * @param {HTMLButtonElement} action
+ */
+export function pageFoot(action) {
+  return el('div', { class: 'work-foot' }, [action])
 }
 
 /** @type {ReturnType<typeof setTimeout> | undefined} */

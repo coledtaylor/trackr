@@ -772,3 +772,185 @@
     width: 72px;
   }
 }
+
+/* Touch: see shared/work.css */
+
+:root[data-touch] .view-portfolio {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-touch] .view-portfolio h2 {
+  font-size: 17px;
+  line-height: 22px;
+}
+
+:root[data-touch] .pf-head {
+  padding: 16px var(--work-edge);
+}
+
+:root[data-touch] .pf-title {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+:root[data-touch] .pf-name-line {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+:root[data-touch] .pf-name h1 {
+  font-size: 22px;
+  line-height: 28px;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The key is on the tile beside it, and the folder on the project's page. */
+:root[data-touch] :is(.pf-tag, .pf-place) {
+  display: none;
+}
+
+:root[data-touch] .pf-sub {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:root[data-touch] .pf-sub .work-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .pf-cards {
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+}
+
+:root[data-touch] .pf-card {
+  min-height: var(--work-touch);
+  padding: 12px;
+  font-size: 15px;
+}
+
+:root[data-touch] :is(.pf-unit, .pf-doing, .pf-stat-note, .pf-legend, .pf-epic-progress, .pf-row-meta, .pf-init-status, .pf-init-counts, .pf-init-flag, .pf-init-now, .pf-init-none) {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .pf-doing {
+  white-space: normal;
+  text-align: right;
+}
+
+:root[data-touch] .pf-body {
+  padding: 16px var(--work-edge) 24px;
+  gap: 28px;
+}
+
+/* Two to a row: a figure and its note need no more. */
+:root[data-touch] .pf-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-touch] .pf-stat .work-cap {
+  line-height: 16px;
+  overflow: visible;
+  white-space: normal;
+}
+
+:root[data-touch] .pf-stat-row {
+  margin-top: auto;
+}
+
+/* The figure is 120px wide as drawn. */
+:root[data-touch] .pf-stat-row > svg {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+:root[data-touch] .pf-init {
+  padding: 14px;
+  font-size: 15px;
+}
+
+:root[data-touch] :is(.pf-init-top, .pf-init-foot) {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+:root[data-touch] .pf-init-counts {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .pf-init-title {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .pf-init-now {
+  flex: 1;
+}
+
+:root[data-touch] .pf-init-foot > .work-grow {
+  flex: 1 0 100%;
+  display: none;
+}
+
+:root[data-touch] .pf-epic {
+  min-height: 60px;
+  font-size: 15px;
+}
+
+:root[data-touch] .pf-epic-line {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+:root[data-touch] .pf-epic-line > .work-ellip {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] :is(.pf-epic-id, .pf-row-line .work-id).work-id {
+  font-size: 13px;
+}
+
+:root[data-touch] .pf-epic-progress {
+  padding-left: 0;
+}
+
+:root[data-touch] .pf-cell-label {
+  font-size: 13px;
+}
+
+:root[data-touch] .pf-epic .pf-total {
+  font-size: 13px;
+}
+
+:root[data-touch] .pf-box {
+  padding: 14px 8px 8px;
+}
+
+:root[data-touch] .pf-row {
+  min-height: 60px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px 6px;
+  font-size: 15px;
+}
+
+:root[data-touch] .pf-row-stack {
+  flex-wrap: nowrap;
+}
+
+:root[data-touch] .pf-row-main {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .pf-row-line {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+:root[data-touch] .pf-row-line > .work-ellip {
+  flex: 1 0 100%;
+}

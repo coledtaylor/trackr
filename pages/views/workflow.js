@@ -3,15 +3,17 @@
  * A portfolio's workflow: its statuses in their groups, its priorities, its
  * projects with their colours and folders, and the portfolio itself (name,
  * key, description). Everything is edited in place; rows are put in order by
- * dragging; a delete asks first, in a dialog. The v2 board's workflow page.
+ * dragging, or on a phone from their menu too; a delete asks first, in a
+ * dialog. The v2 board's workflow page.
  */
 
 import { TRASH, confirmDanger } from '../shared/dialog.js'
 import { ICONS, el, lineIcon, priorityGlyph, redraw, selectFace, statusIcon, swatch, tile, toast } from '../shared/dom.js'
 import { PORTFOLIO_KEY, STATUS_GROUPS, moved, priorityMark, replacementStatus, statusOrder, statusesByGroup } from '../shared/logic.js'
 import { dragHandle } from '../shared/sortable.js'
+import { isTouch, withKeys } from '../shared/touch.js'
 import { announceChange, openPortfolio, openProject, opens, rpc, takeFocus } from '../shared/work.js'
-import { button, createEditing, editorActions, iconButton, lineField } from './edit.js'
+import { button, createEditing, editorActions, iconButton, lineField, rowActions } from './edit.js'
 
 /**
  * @typedef {import('../shared/types.js').PortfolioSettings} PortfolioSettings
@@ -182,25 +184,28 @@ export function createWorkflowView(root, uid, host) {
    */
   function statusRow(settings, status, index, group) {
     const count = settings.uses.statuses[status.uid] ?? 0
+    const move = (/** @type {number} */ to) => void write('reorderStatuses', settings.portfolio.uid, statusOrder(settings.portfolio.statuses, group.group, index, to))
     return el('div', { class: 'wf-row', attrs: { 'data-sort-row': true } }, [
       dragHandle({
         label: status.name,
         index,
         count: group.statuses.length,
         focusKey: `status.grip.${status.uid}`,
-        onMove: (to) => void write('reorderStatuses', settings.portfolio.uid, statusOrder(settings.portfolio.statuses, group.group, index, to))
+        onMove: move
       }),
       statusIcon(status, 15),
       el('span', { class: 'wf-name work-ellip', text: status.name }),
       status.isDefault ? el('span', { class: 'wf-tag', text: 'new tasks start here' }) : null,
       el('span', { class: 'it-grow' }),
       uses(count),
-      iconButton(`Edit ${status.name}`, ICONS.pencil, () => startEditor(`status.${status.uid}`)),
-      deleteButton(
-        `Delete ${status.name}`,
-        status.isDefault ? `${status.name} is where new tasks start. Make another status the default first.` : null,
-        () => void deleteStatus(settings, status, count)
-      )
+      ...rowTools(status.name, {
+        edit: () => startEditor(`status.${status.uid}`),
+        move,
+        index,
+        count: group.statuses.length,
+        remove: () => void deleteStatus(settings, status, count),
+        refusal: status.isDefault ? `${status.name} is where new tasks start. Make another status the default first.` : null
+      })
     ])
   }
 
@@ -344,25 +349,28 @@ export function createWorkflowView(root, uid, host) {
   function priorityRow(settings, priority, index) {
     const { priorities } = settings.portfolio
     const count = settings.uses.priorities[priority.uid] ?? 0
+    const move = (/** @type {number} */ to) => void write('reorderPriorities', settings.portfolio.uid, moved(priorities, index, to).map((other) => other.uid))
     return el('div', { class: 'wf-row', attrs: { 'data-sort-row': true } }, [
       dragHandle({
         label: priority.name,
         index,
         count: priorities.length,
         focusKey: `priority.grip.${priority.uid}`,
-        onMove: (to) => void write('reorderPriorities', settings.portfolio.uid, moved(priorities, index, to).map((other) => other.uid))
+        onMove: move
       }),
       el('span', { class: 'wf-glyph' }, [priorityGlyph(priorityMark(priority.rank, priorities.length), priority.name)]),
       el('span', { class: 'wf-name work-ellip', text: priority.name }),
       priority.isDefault ? el('span', { class: 'wf-tag', text: 'default' }) : null,
       el('span', { class: 'it-grow' }),
       uses(count),
-      iconButton(`Edit ${priority.name}`, ICONS.pencil, () => startEditor(`priority.${priority.uid}`)),
-      deleteButton(
-        `Delete ${priority.name}`,
-        priority.isDefault ? `${priority.name} is what new tasks get. Make another priority the default first.` : null,
-        () => void deletePriority(settings, priority, count)
-      )
+      ...rowTools(priority.name, {
+        edit: () => startEditor(`priority.${priority.uid}`),
+        move,
+        index,
+        count: priorities.length,
+        remove: () => void deletePriority(settings, priority, count),
+        refusal: priority.isDefault ? `${priority.name} is what new tasks get. Make another priority the default first.` : null
+      })
     ])
   }
 
@@ -393,7 +401,7 @@ export function createWorkflowView(root, uid, host) {
     const nameField = lineField(editing, `${key}.name`, {
       value: priority?.name ?? '',
       label: 'Priority name',
-      placeholder: priority ? 'Name' : 'Name. It goes at the bottom; drag it up.',
+      placeholder: priority || isTouch() ? 'Name' : 'Name. It goes at the bottom; drag it up.',
       onEnter: () => void save(),
       onEscape: close
     })
@@ -461,13 +469,14 @@ export function createWorkflowView(root, uid, host) {
   function projectRow(settings, project, index) {
     const { projects } = settings.portfolio
     const count = settings.uses.projects[project.uid] ?? 0
+    const move = (/** @type {number} */ to) => void write('reorderProjects', settings.portfolio.uid, moved(projects, index, to).map((other) => other.uid))
     return el('div', { class: 'wf-row wf-project', attrs: { 'data-sort-row': true } }, [
       dragHandle({
         label: project.name,
         index,
         count: projects.length,
         focusKey: `project.grip.${project.uid}`,
-        onMove: (to) => void write('reorderProjects', settings.portfolio.uid, moved(projects, index, to).map((other) => other.uid))
+        onMove: move
       }),
       tile(project.name.charAt(0).toUpperCase(), 22, project.colour),
       el('button', {
@@ -483,8 +492,14 @@ export function createWorkflowView(root, uid, host) {
         title: project.folders.length > 0 ? project.folders.join('\n') : 'Sessions cannot land here until it has a folder.'
       }),
       uses(count),
-      iconButton(`Edit ${project.name}`, ICONS.pencil, () => startEditor(`project.${project.uid}`)),
-      deleteButton(`Delete ${project.name}`, null, () => void deleteProject(project, count))
+      ...rowTools(project.name, {
+        edit: () => startEditor(`project.${project.uid}`),
+        move,
+        index,
+        count: projects.length,
+        remove: () => void deleteProject(project, count),
+        refusal: null
+      })
     ])
   }
 
@@ -547,7 +562,7 @@ export function createWorkflowView(root, uid, host) {
     })
     const folderField = lineField(editing, `${key}.folder`, {
       label: 'Add a folder',
-      placeholder: 'C:\\Users\\you\\repos\\app · Enter adds',
+      placeholder: withKeys('C:\\Users\\you\\repos\\app', 'Enter adds'),
       className: 'floti-input it-input work-mono wf-folder-input',
       onEnter: () => {
         if (!addFolder()) void save()
@@ -573,7 +588,7 @@ export function createWorkflowView(root, uid, host) {
               iconButton(`Remove ${folder}`, ICONS.close, () => setFolders(list.filter((_, at) => at !== index)))
             ])
           ),
-          folderField
+          isTouch() ? el('div', { class: 'wf-folder-add' }, [folderField, button('Add', null, () => void addFolder())]) : folderField
         ])
       ]),
       el('p', {
@@ -792,7 +807,8 @@ export function createWorkflowView(root, uid, host) {
   }
 
   /**
-   * Icon or colour choices: a row of toggles, one pressed.
+   * Icon or colour choices: a row of toggles, one pressed. On a phone the
+   * label names the pressed one, as its tooltip does elsewhere.
    *
    * @param {string} label
    * @param {string} key
@@ -801,7 +817,7 @@ export function createWorkflowView(root, uid, host) {
    */
   function choices(label, key, field, options) {
     return el('div', { class: 'wf-choices', attrs: { role: 'group', 'aria-label': label } }, [
-      el('span', { class: 'wf-choice-label', text: label }),
+      el('span', { class: 'wf-choice-label', text: isTouch() ? `${label}: ${options.find((option) => option.value === field.value)?.name ?? ''}` : label }),
       el(
         'div',
         { class: 'wf-choice-set' },
@@ -880,6 +896,24 @@ export function createWorkflowView(root, uid, host) {
  */
 function addRow(label, onClick) {
   return el('button', { class: 'wf-add', attrs: { type: 'button' }, on: { click: onClick } }, [lineIcon(ICONS.plus, 12, 1.8), label])
+}
+
+/**
+ * What is done to a row, after its name: edit and delete, and on a phone its
+ * place in the list, beside the handle.
+ *
+ * @param {string} name
+ * @param {{ edit: () => void, move: (to: number) => void, index: number, count: number, remove: () => void, refusal: string | null }} row
+ *   `refusal` says why it cannot be deleted
+ */
+function rowTools(name, { edit, move, index, count, remove, refusal }) {
+  if (!isTouch()) return [iconButton(`Edit ${name}`, ICONS.pencil, edit), deleteButton(`Delete ${name}`, refusal, remove)]
+  return rowActions(name, [
+    { label: 'Edit', icon: ICONS.pencil, run: edit },
+    ...(index > 0 ? [{ label: 'Move up', icon: ICONS.up, run: () => move(index - 1) }] : []),
+    ...(index < count - 1 ? [{ label: 'Move down', icon: ICONS.down, run: () => move(index + 1) }] : []),
+    { label: 'Delete', icon: TRASH, danger: true, refused: refusal, run: remove }
+  ])
 }
 
 /**

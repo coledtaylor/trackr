@@ -283,14 +283,17 @@ export function refName(reference) {
 /**
  * What pressing a reference does: open its address in the Browser tab, open
  * a file with the program the computer opens it with, or copy what neither
- * takes (a plain http address, a file that is not there).
+ * takes (a plain http address, a file that is not there). A page drawn on
+ * another computer or a phone copies a file's path too: the program would open
+ * it on the computer the plugin runs on, where nobody is looking.
  *
  * @param {{ kind: string, target: string }} reference
  * @param {boolean} missing a file that is no longer there
+ * @param {boolean} [here] whether the page is on the computer the file is on
  * @returns {{ via: 'browser' | 'system' | 'copy', target: string }}
  */
-export function refAction(reference, missing) {
-  if (reference.kind === 'file') return { via: missing ? 'copy' : 'system', target: reference.target }
+export function refAction(reference, missing, here = true) {
+  if (reference.kind === 'file') return { via: missing || !here ? 'copy' : 'system', target: reference.target }
   const address = openableAddress(reference.target)
   return address === null ? { via: 'copy', target: reference.target } : { via: 'browser', target: address }
 }
@@ -608,6 +611,44 @@ export function dropBefore(items, y, dragged) {
     if (y < item.top + item.height / 2) return item.uid
   }
   return null
+}
+
+/**
+ * The stage a phone shows of a sequence, which it shows one at a time: the one
+ * the person went to, while it is there; else the one under way, when it holds
+ * any of the work shown; else the first that does. An epic's lane of its
+ * initiative's sequence is often in other stages than the one under way.
+ *
+ * @template {{ uid: number, n: number }} S
+ * @param {S[]} stages in order
+ * @param {number | null} current the number of the one under way
+ * @param {number[]} holding uids of the stages that hold any of the work shown
+ * @param {number | null} picked the uid of the one the person went to
+ * @returns {S | null} null when there are no stages
+ */
+export function stageToShow(stages, current, holding, picked) {
+  const chosen = stages.find((stage) => stage.uid === picked)
+  if (chosen) return chosen
+  const underWay = stages.find((stage) => stage.n === current)
+  if (underWay && holding.includes(underWay.uid)) return underWay
+  return stages.find((stage) => holding.includes(stage.uid)) ?? underWay ?? stages[0] ?? null
+}
+
+/**
+ * One step up or down among the items a stage shows together, as a place
+ * before another: the item goes before the one over it, or the one under it
+ * goes before the item. Null at the end of the list.
+ *
+ * @param {number[]} uids the items shown, top to bottom
+ * @param {number} uid
+ * @param {-1 | 1} direction -1 is up
+ * @returns {{ item: number, before: number } | null} the item to place, and the one to place it before
+ */
+export function stepInStage(uids, uid, direction) {
+  const index = uids.indexOf(uid)
+  const other = index === -1 ? undefined : uids[index + direction]
+  if (other === undefined) return null
+  return direction === -1 ? { item: uid, before: other } : { item: other, before: uid }
 }
 
 /**

@@ -9,6 +9,9 @@
  * What the person is doing survives a reload: the mode, filters, folded
  * groups, and text typed into a quick add or a reference's form, with its
  * focus.
+ *
+ * A phone has no room for a board: it always lists. Its one way to add a task
+ * is the button at its foot, which opens the form the portfolio page has.
  */
 
 import {
@@ -18,7 +21,9 @@ import {
   epicChip,
   fill,
   lineIcon,
+  pageFoot,
   priorityGlyph,
+  rowPriority,
   segments,
   sessionChip,
   sessionTile,
@@ -27,6 +32,8 @@ import {
   waitsMark
 } from '../shared/dom.js'
 import { age, boardColumns, listOrder, priorityMark } from '../shared/logic.js'
+import { openTaskDialog } from '../shared/new-task.js'
+import { isTouch, withKeys } from '../shared/touch.js'
 import { announceChange, openItem, openPortfolio, openWorkflow, opens, rpc } from '../shared/work.js'
 import { createEditing } from './edit.js'
 import { referenceParts } from './references.js'
@@ -79,7 +86,13 @@ export function createProjectView(root, uid, host) {
   const head = el('header', { class: 'pj-head' })
   const filters = el('div', { class: 'pj-filters' })
   const content = el('div', { class: 'pj-content' })
+  const foot = isTouch() ? pageFoot(newTaskButton('New task')) : null
   const editing = createEditing(null, { reload: () => host.reload() }, draw)
+
+  /** How the tasks are shown here. A phone lists them, and leaves the choice made on the desktop as it is. */
+  function shownMode() {
+    return isTouch() ? 'list' : state.mode
+  }
 
   function save() {
     try {
@@ -97,7 +110,7 @@ export function createProjectView(root, uid, host) {
     if (!data) return
     if (root.firstChild !== head) {
       root.className = 'view-project'
-      fill(root, [head, filters, content])
+      fill(root, [head, filters, content, foot])
     }
     const focused = document.activeElement
     const focusKey = focused instanceof HTMLElement ? focused.dataset.focus ?? null : null
@@ -105,8 +118,8 @@ export function createProjectView(root, uid, host) {
       focused instanceof HTMLInputElement && focused.type === 'text' ? { start: focused.selectionStart, end: focused.selectionEnd } : null
     fill(head, headParts(data))
     fill(filters, filterParts(data))
-    fill(content, [refsGroup(data), ...(state.mode === 'list' ? listParts(data) : boardParts(data))])
-    content.className = state.mode === 'list' ? 'pj-content pj-list' : 'pj-content pj-board'
+    fill(content, [refsGroup(data), ...(shownMode() === 'list' ? listParts(data) : boardParts(data))])
+    content.className = shownMode() === 'list' ? 'pj-content pj-list' : 'pj-content pj-board'
     // A reference's drag handle is drawn anew: the one with the same key takes the focus back.
     const keyed = focusKey === null ? null : /** @type {HTMLElement | null} */ (root.querySelector(`[data-focus="${CSS.escape(focusKey)}"]`))
     if (keyed) keyed.focus()
@@ -131,7 +144,8 @@ export function createProjectView(root, uid, host) {
             on: opens((how) => openPortfolio({ uid: portfolio.uid, key: portfolio.key, name: portfolio.name }, how))
           }),
           project.place ? el('span', { class: 'crumb-sep', text: '›' }) : null,
-          project.place ? el('span', { class: 'work-mono pj-place work-ellip', text: project.place, title: project.folders.join('\n') }) : null
+          project.place ? el('span', { class: 'work-mono pj-place work-ellip', text: project.place, title: project.folders.join('\n') }) : null,
+          isTouch() && project.folders.length > 1 ? el('span', { text: `and ${project.folders.length - 1} more` }) : null
         ]),
         el('h1', { text: project.name })
       ]),
@@ -139,26 +153,33 @@ export function createProjectView(root, uid, host) {
         segments({ done, active, open: open - active }, colourVar(project.colour)),
         el('span', { text: `${open} open · ${active} in progress · ${done} done` })
       ]),
-      el('div', { class: 'pj-modes', attrs: { role: 'group', 'aria-label': 'View' } }, [
-        modeButton('list', 'List'),
-        modeButton('board', 'Board')
-      ]),
+      isTouch()
+        ? null
+        : el('div', { class: 'pj-modes', attrs: { role: 'group', 'aria-label': 'View' } }, [
+            modeButton('list', 'List'),
+            modeButton('board', 'Board')
+          ]),
       el(
         'button',
         {
-          class: 'floti-icon-button pj-settings',
+          class: isTouch() ? 'floti-button pj-settings' : 'floti-icon-button pj-settings',
           title: 'Name, colour and folders',
           attrs: { type: 'button', 'aria-label': `Edit ${project.name}: name, colour and folders` },
           on: { click: () => void openWorkflow(portfolio, project.uid) }
         },
-        [lineIcon(ICONS.sliders, 14, 1.7)]
+        [lineIcon(ICONS.sliders, 14, 1.7), isTouch() ? 'Edit' : null]
       ),
-      el(
-        'button',
-        { class: 'floti-button', attrs: { type: 'button', 'data-variant': 'primary' }, on: { click: () => startTask() } },
-        [lineIcon(ICONS.plus, 13, 1.8), 'Task']
-      )
+      isTouch() ? null : newTaskButton('Task')
     ]
+  }
+
+  /** @param {string} words */
+  function newTaskButton(words) {
+    return el(
+      'button',
+      { class: 'floti-button', attrs: { type: 'button', 'data-variant': 'primary' }, on: { click: () => startTask() } },
+      [lineIcon(ICONS.plus, 13, 1.8), words]
+    )
   }
 
   /**
@@ -229,7 +250,7 @@ export function createProjectView(root, uid, host) {
     )
     const filtered = visibleItems(data)
     const all = tasksOf(data).length
-    const how = state.mode === 'list' ? 'grouped by status' : 'a column per status'
+    const how = shownMode() === 'list' ? 'grouped by status' : 'a column per status'
     const note = filtered.length === all ? how.charAt(0).toUpperCase() + how.slice(1) : `${filtered.length} of ${all} shown, ${how}`
     return [epicSelect, prioritySelect, sessionToggle, el('span', { class: 'work-grow' }), el('span', { class: 'pj-note', text: note })]
   }
@@ -308,11 +329,13 @@ export function createProjectView(root, uid, host) {
         el('span', { class: 'pj-group-name', text: 'References' }),
         el('span', { class: 'counts', text: String(data.refs.length) }),
         el('span', { class: 'work-grow' }),
-        el(
-          'button',
-          { class: 'pj-icon-button', attrs: { type: 'button', 'aria-label': 'Add a reference', title: 'Add a reference' }, on: { click: add } },
-          [lineIcon(ICONS.plus, 12, 2)]
-        )
+        isTouch()
+          ? null
+          : el(
+              'button',
+              { class: 'pj-icon-button', attrs: { type: 'button', 'aria-label': 'Add a reference', title: 'Add a reference' }, on: { click: add } },
+              [lineIcon(ICONS.plus, 12, 2)]
+            )
       ]),
       open ? el('div', { class: 'it pj-refs-body' }, referenceParts(editing, { level: 'project', uid, refs: data.refs, missing: data.missing })) : null
     ])
@@ -326,7 +349,8 @@ export function createProjectView(root, uid, host) {
     const items = visibleItems(data)
     const groups = listOrder(data.portfolio.statuses)
       .map((status) => ({ status, rows: items.filter((item) => item.status.uid === status.uid) }))
-      .filter(({ status, rows }) => rows.length > 0 || status.isDefault)
+      .filter(({ status, rows }) => rows.length > 0 || (status.isDefault && !isTouch()))
+    if (groups.length === 0) return [el('p', { class: 'quiet pj-none', text: tasksOf(data).length === 0 ? 'No tasks yet.' : 'No task fits these filters.' })]
     return groups.map(({ status, rows }) => listGroup(data, status, rows))
   }
 
@@ -352,7 +376,7 @@ export function createProjectView(root, uid, host) {
    */
   function listGroup(data, status, rows) {
     const open = isOpen(status)
-    const canAdd = status.group === 'not-started'
+    const canAdd = status.group === 'not-started' && !isTouch()
     return el('section', { class: 'pj-group', attrs: { 'aria-label': status.name } }, [
       el('div', { class: 'pj-group-head' }, [
         el(
@@ -415,7 +439,7 @@ export function createProjectView(root, uid, host) {
           item.waitingOn.length > 0 ? waitsMark(item.waitingOn) : null
         ]),
         el('span', { class: 'pj-row-epic' }, [item.epic ? epicChip(item.epic, true) : null]),
-        priorityGlyph(mark, item.priority.name),
+        rowPriority(mark, item.priority.name),
         el('span', { class: 'pj-row-age', text: age(item.updatedAt), title: `Updated ${new Date(item.updatedAt).toLocaleString()}` })
       ]
     )
@@ -541,7 +565,7 @@ export function createProjectView(root, uid, host) {
     }
     const input = quickInput(status)
     // A board column has no room for the long form.
-    input.placeholder = className === 'pj-card-add' ? 'Title · Enter saves' : `Add a task to ${status.name} · Enter saves`
+    input.placeholder = className === 'pj-card-add' ? withKeys('Title', 'Enter saves') : withKeys(`Add a task to ${status.name}`, 'Enter saves')
     return el('label', { class: className }, [lineIcon(ICONS.plus, 14, 1.7), input, error])
   }
 
@@ -578,10 +602,14 @@ export function createProjectView(root, uid, host) {
     }
   }
 
-  /** The header's Task button: the default status's quick add, in the list. */
+  /** The header's Task button: the default status's quick add, in the list. On a phone the form, in a sheet. */
   function startTask() {
     const data = state.data
     if (!data) return
+    if (isTouch()) {
+      void openTaskDialog(data.portfolio.uid, data.project.uid)
+      return
+    }
     const status = data.portfolio.statuses.find((candidate) => candidate.isDefault) ?? data.portfolio.statuses.find((candidate) => candidate.group === 'not-started')
     if (!status) return
     focusQuickAdd(status)

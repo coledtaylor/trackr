@@ -5,9 +5,10 @@
  * kind's icon, its name and the line that says when to read it. Pressing it
  * opens an address in Floti's Browser tab and a file with the program the
  * computer opens it with (a program is shown in its folder, never run), and
- * copies what neither takes: a plain http address, a file that is gone. A key
- * reference, which everything under its owner sees too,
- * and a file that is no longer there are marked.
+ * copies what neither takes: a plain http address, a file that is gone, and
+ * any file when the page is not on the computer that has it. A key reference,
+ * which everything under its owner sees too, and a file that is no longer
+ * there are marked.
  *
  * An epic and a task also show the key references they inherit, under where
  * each comes from, with no edit button: they are changed where they live.
@@ -21,7 +22,7 @@ import { TRASH } from '../shared/dialog.js'
 import { ICONS, el, lineIcon, toast } from '../shared/dom.js'
 import { REF_KINDS, fileOpener, moved, platformOf, refAction, refName, refSources, refTitleIsTarget } from '../shared/logic.js'
 import { dragHandle } from '../shared/sortable.js'
-import { button, editorActions, iconButton, lineField, openFile, openLink } from './edit.js'
+import { button, editorActions, lineField, openFile, openLink, rowActions, takeAway } from './edit.js'
 
 /**
  * @typedef {import('../shared/types.js').Reference} Reference
@@ -89,7 +90,7 @@ export function referenceParts(editing, data) {
               ? referenceForm(editing, data, write, reference)
               : referenceRow(editing, reference, missing.has(reference.uid), null, [
                   sorting ? grip(write, own, index) : null,
-                  iconButton('Edit this reference', ICONS.pencil, () => editing.start(formKey(reference), `${formKey(reference)}.target`), 'it-remove')
+                  ...ownActions(editing, write, own, index, missing.has(reference.uid))
                 ])
           )
         )
@@ -105,6 +106,44 @@ export function referenceParts(editing, data) {
       el('span', { class: 'work-cap it-cap', text: `From ${from.level} ${from.name}` }),
       ...refs.map((reference) => referenceRow(editing, reference, missing.has(reference.uid), from, []))
     ])
+  ]
+}
+
+/**
+ * What is done to an own reference: edited, and on a phone moved a step at a
+ * time too, for when dragging its handle will not do.
+ *
+ * @param {Editing} editing
+ * @param {Writer} write
+ * @param {Reference[]} own
+ * @param {number} index
+ * @param {boolean} missing a file that is no longer there
+ */
+function ownActions(editing, write, own, index, missing) {
+  const reference = own[index]
+  const move = (/** @type {number} */ to) => write.reorder(moved(own, index, to).map((other) => other.uid))
+  return rowActions(
+    refName(reference).text,
+    [
+      { label: 'Edit this reference', icon: ICONS.pencil, run: () => editing.start(formKey(reference), `${formKey(reference)}.target`) },
+      ...(index > 0 ? [{ label: 'Move up', icon: ICONS.up, touchOnly: true, run: () => move(index - 1) }] : []),
+      ...(index < own.length - 1 ? [{ label: 'Move down', icon: ICONS.down, touchOnly: true, run: () => move(index + 1) }] : [])
+    ],
+    { extraClass: 'it-remove', detail: [reference.target, ...standing(reference, missing, null)] }
+  )
+}
+
+/**
+ * What a reference is besides its name and target, a line each.
+ *
+ * @param {Reference} reference
+ * @param {boolean} missing
+ * @param {InheritedReference['from'] | null} from
+ */
+function standing(reference, missing, from) {
+  return [
+    missing ? (floti.onHostComputer === false ? 'Not found at this path.' : 'Not found on this computer.') : null,
+    from ? `From ${from.level} ${from.name}: change it there.` : reference.key ? 'Key: everything under it sees it too.' : null
   ]
 }
 
@@ -164,7 +203,7 @@ function writer(editing, data) {
  * @param {(Node | null)[]} actions buttons shown on hover, after it
  */
 function referenceRow(editing, reference, missing, from, actions) {
-  const action = refAction(reference, missing)
+  const action = refAction(reference, missing, floti.onHostComputer)
   const name = refName(reference)
   const reveals = action.via === 'system' && fileOpener(action.target, platformOf(navigator.userAgent)).reveals
   const says = {
@@ -177,12 +216,7 @@ function referenceRow(editing, reference, missing, from, actions) {
     system: () => void openFile(action.target),
     copy: () => void editing.copy(action.target, action.target)
   }[action.via]
-  const tip = [
-    reference.target,
-    missing ? 'Not found on this computer.' : null,
-    from ? `From ${from.level} ${from.name}: change it there.` : reference.key ? 'Key: everything under it sees it too.' : null,
-    says
-  ]
+  const tip = [reference.target, ...standing(reference, missing, from), says]
   return el('div', { class: 'it-link it-ref', attrs: { 'data-sort-row': from === null } }, [
     el(
       'button',
@@ -318,8 +352,12 @@ function referenceForm(editing, data, write, reference) {
             'Remove',
             TRASH,
             () =>
-              void write.remove(reference.uid).then((removed) => {
-                if (removed) editing.close(key)
+              void takeAway({
+                title: 'Remove this reference',
+                text: refName(reference).text,
+                run: async () => {
+                  if (await write.remove(reference.uid)) editing.close(key)
+                }
               }),
             'danger'
           )

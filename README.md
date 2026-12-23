@@ -16,6 +16,7 @@ and edit the same work in Floti's sidebar and tabs.
   `floti-plugin.json` manifest, the `floti-` primitives and `--floti-` theme
   variables, and the `FLOTI_SERVICE_PORT` and `FLOTI_SERVICE_TOKEN` its
   service is started with.
+- Floti 3.5.0 or later to open Trackr in Floti's phone app.
 - Windows is where it is built and tested.
 - Nothing else: the service runs on the Node inside Floti and uses its built-in
   SQLite. There are no runtime dependencies.
@@ -380,6 +381,14 @@ runtime dependencies.
 Floti reloads the plugin when the manifest, `pages/` or `service/` change.
 To try a change without touching your own data, point a Floti dev build at a
 copy with `TRACKR_DB`.
+
+The same pages are laid out for a phone when `<html>` has `data-touch`, which
+Floti's phone app sets: one column, every control a finger's size and always
+shown, and a tap for what a drag, a hover or a key does on the desktop. Styles
+for it are under `:root[data-touch]` at the end of each sheet, and scripts ask
+`isTouch()` (`pages/shared/touch.js`). To see it on the desktop, add the
+attribute to `pages/panel.html` and `pages/view.html` in that copy and make the
+pane narrow. Without it the pages are the desktop's, at any width.
 
 ```
 npm install

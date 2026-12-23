@@ -481,3 +481,212 @@
     height: 24px;
   }
 }
+
+/* Touch: see shared/work.css */
+
+:root[data-touch] .wf-head {
+  padding: 12px var(--work-edge);
+}
+
+:root[data-touch] .wf-tile {
+  display: none;
+}
+
+:root[data-touch] .wf-h1 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+:root[data-touch] .wf-body {
+  padding: 16px var(--work-edge) 24px;
+}
+
+:root[data-touch] :is(.wf-note, .wf-empty) {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* What a group means is words, not a detail to drop for room. */
+:root[data-touch] .wf-group-head {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+:root[data-touch] .wf-meaning {
+  display: inline;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .wf-group-head > .wf-meaning {
+  flex: 1 0 100%;
+  padding-bottom: 6px;
+}
+
+:root[data-touch] .wf-row {
+  height: auto;
+  min-height: 52px;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  padding: 0 52px 0 0;
+  position: relative;
+  font-size: 15px;
+}
+
+:root[data-touch] .wf-row > .work-grip {
+  margin-right: -10px;
+}
+
+:root[data-touch] .wf-row > .wf-name {
+  flex: 1 1 40%;
+  padding: 8px 0;
+}
+
+/* Under the name, in line with it. */
+:root[data-touch] .wf-row > :is(.wf-place, .wf-tag) {
+  flex: none;
+  margin: -6px 0 8px 69px;
+  max-width: calc(100% - 69px);
+}
+
+:root[data-touch] .wf-project > .wf-place {
+  margin: 0 0 8px 76px;
+  max-width: calc(100% - 76px);
+}
+
+:root[data-touch] .wf-project > .wf-place {
+  top: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .wf-tag {
+  height: 20px;
+  font-size: 12px;
+}
+
+:root[data-touch] .wf-row > .it-more-button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: var(--work-touch);
+  height: var(--work-touch);
+  margin: 0;
+}
+
+:root[data-touch] .wf-row > .it-grow {
+  display: none;
+}
+
+:root[data-touch] .wf-open {
+  min-height: var(--work-touch);
+}
+
+:root[data-touch] .wf-add {
+  height: auto;
+  min-height: var(--work-touch);
+  padding: 0 14px;
+  color: var(--floti-accent-text);
+  font-size: 15px;
+}
+
+:root[data-touch] .wf-editor {
+  padding: 14px;
+  gap: 16px;
+}
+
+:root[data-touch] .wf-editor-line {
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .wf-editor-line > .it-input {
+  flex: 1 1 60%;
+}
+
+:root[data-touch] .wf .wf-group-select {
+  width: 100%;
+}
+
+:root[data-touch] :is(.wf-choices, .wf-folders) {
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-touch] .wf-choice-label {
+  width: auto;
+  padding-top: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .wf-choice-set {
+  gap: 4px;
+}
+
+:root[data-touch] .wf-choice {
+  width: 44px;
+  height: 44px;
+}
+
+:root[data-touch] .wf-folder-list {
+  width: 100%;
+  gap: 8px;
+}
+
+:root[data-touch] .wf-folder {
+  height: auto;
+  min-height: var(--work-touch);
+  padding-left: 12px;
+  font-size: 13px;
+}
+
+:root[data-touch] .wf-folder .floti-icon-button {
+  width: revert-layer;
+  height: revert-layer;
+}
+
+.wf-folder-add {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-touch] .wf .wf-folder-input {
+  flex: 1;
+  font-size: 16px;
+}
+
+:root[data-touch] .wf-form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+:root[data-touch] .wf-label {
+  padding-top: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+
+:root[data-touch] .wf .wf-key-line .it-hint {
+  overflow: visible;
+  white-space: normal;
+}
+
+:root[data-touch] .wf .wf-key-line .work-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .wf .wf-key-line .wf-key {
+  width: 112px;
+  font-size: 16px;
+}
+
+:root[data-touch] .wf-danger {
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .wf-danger .it-hint {
+  flex: 1 0 100%;
+}

@@ -10,13 +10,17 @@
  * sequence's own page its stages are added, renamed, given goals, moved and
  * deleted in place. An epic in an initiative shows its own lane of the
  * initiative's sequence, where its work is dragged between stages too.
+ *
+ * A phone has no room for the grid and no drag: it shows one stage at a time,
+ * and each item's menu moves it.
  */
 
-import { TRASH } from '../shared/dialog.js'
-import { ICONS, el, lineIcon, sessionTile, statusIcon, swatch, tile } from '../shared/dom.js'
-import { conflictNotes, dropBefore, listed, sequenceLanes } from '../shared/logic.js'
+import { TRASH, openSheet } from '../shared/dialog.js'
+import { ICONS, el, fill, lineIcon, projectMark, sessionChip, sessionTile, statusIcon, statusWord, tile, toast } from '../shared/dom.js'
+import { conflictNotes, dropBefore, listed, sequenceLanes, stageToShow, stepInStage } from '../shared/logic.js'
+import { isTouch, withKeys } from '../shared/touch.js'
 import { openItem, opens } from '../shared/work.js'
-import { YOU, button, iconButton, lineField, textArea } from './edit.js'
+import { YOU, button, iconButton, lineField, moreButton, textArea } from './edit.js'
 
 /**
  * @typedef {import('../shared/types.js').Plan} Plan
@@ -53,12 +57,12 @@ export function sequenceSection(editing, plan, options = {}) {
       : plan.conflicts.filter((conflict) => [conflict.item, conflict.waitsOn].some((id) => lanes[0]?.cells.flat().some((entry) => entry.id === id || entry.rest?.tasks.includes(id)) || unplaced.some((item) => item.id === id)))
   return el('section', { class: focusId === null ? 'sq' : 'sq sq-focus' }, [
     head(shown, lanes),
-    plan.stages.length === 0 ? emptyState(editing, shown) : grid(editing, shown, lanes),
+    plan.stages.length === 0 ? emptyState(editing, shown) : isTouch() ? oneStage(editing, shown, lanes) : grid(editing, shown, lanes),
     // With nothing left out, "Not in a stage" shows only while something is
     // dragged, as the place to take it out of its stage.
-    unplaced.length > 0 || conflicts.length > 0 || plan.stages.length > 0
+    unplaced.length > 0 || conflicts.length > 0 || (plan.stages.length > 0 && !isTouch())
       ? el('div', { class: unplaced.length === 0 && conflicts.length === 0 ? 'sq-trays is-idle' : 'sq-trays' }, [
-          unplaced.length > 0 || plan.stages.length > 0 ? unplacedTray(editing, unplaced, shown) : null,
+          unplaced.length > 0 || (plan.stages.length > 0 && !isTouch()) ? unplacedTray(editing, unplaced, shown) : null,
           conflicts.length > 0 ? conflictTray(conflicts, plan) : null
         ])
       : null
@@ -97,7 +101,7 @@ function head(shown, lanes) {
     el('h2', { class: 'it-h2', text: 'Sequence' }),
     el('span', { class: 'sq-facts' }, facts.flatMap((fact, index) => (index === 0 ? [fact] : [el('span', { class: 'sq-dot', text: '·' }), fact]))),
     el('span', { class: 'it-grow' }),
-    plan.stages.length > 0 && focus === null ? legend(shown.notes.size > 0) : null
+    plan.stages.length > 0 && focus === null && !isTouch() ? legend(shown.notes.size > 0) : null
   ])
 }
 
@@ -133,7 +137,7 @@ function legend(conflicts) {
  */
 function grid(editing, shown, lanes) {
   const { plan } = shown
-  const laneHeads = shown.focus === null && (plan.owner.kind === 'initiative' || lanes.length > 1)
+  const laneHeads = hasLaneHeads(shown, lanes)
   const adding = shown.editable && editing.isOpen('stage.new')
   const columns = [laneHeads ? 'var(--sq-lane)' : '', `repeat(${plan.stages.length}, minmax(var(--sq-stage), 1fr))`, shown.editable ? (adding ? 'var(--sq-stage)' : 'var(--sq-add)') : '']
   /** @type {(Node | null)[]} */
@@ -172,8 +176,162 @@ function grid(editing, shown, lanes) {
   return scroll
 }
 
+/**
+ * Whether each lane is named: not the one lane of a focused epic, nor the only
+ * project's.
+ *
+ * @param {Shown} shown
+ * @param {Lane[]} lanes
+ */
+function hasLaneHeads(shown, lanes) {
+  return shown.focus === null && (shown.plan.owner.kind === 'initiative' || lanes.length > 1)
+}
+
 /** How far each grid was scrolled sideways, by its owner and focus. */
 const scrolled = /** @type {Map<string, number>} */ (new Map())
+
+// ---------------------------------------------------------------------------
+// On a phone: one stage at a time
+
+/** The stage each sequence was turned to on a phone, by its owner and focus. */
+const turnedTo = /** @type {Map<string, number>} */ (new Map())
+
+/**
+ * One stage: which it is, with the ones before and after a tap away and a
+ * list of them all behind its name, its goal, how far along it is, and the
+ * work in it by lane. Its editor and the new stage's form take its place.
+ *
+ * @param {Editing} editing
+ * @param {Shown} shown
+ * @param {Lane[]} lanes
+ */
+function oneStage(editing, shown, lanes) {
+  const { plan } = shown
+  const key = `${plan.owner.uid} ${shown.focus?.uid ?? ''}`
+  const node = el('div', { class: 'sq-one' })
+  const holding = plan.stages.filter((_, index) => lanes.some((lane) => lane.cells[index].length > 0)).map((stage) => stage.uid)
+  /** @param {Stage} stage */
+  const turn = (stage) => {
+    turnedTo.set(key, stage.uid)
+    draw()
+    // The buttons are drawn anew: the one naming the stage takes the focus, and a screen reader says it.
+    const name = /** @type {HTMLElement | null} */ (node.querySelector('.sq-turn-name'))
+    name?.focus({ preventScroll: true })
+  }
+  function draw() {
+    if (shown.editable && editing.isOpen('stage.new')) {
+      fill(node, [addStageForm(editing, shown, (uid) => turnedTo.set(key, uid))])
+      return
+    }
+    const stage = stageToShow(plan.stages, plan.current, holding, turnedTo.get(key) ?? null)
+    if (stage === null) return
+    const editKey = `stage.${stage.uid}`
+    if (shown.editable && editing.isOpen(editKey)) {
+      fill(node, [stageEditor(editing, shown, stage, 'sq-stage')])
+      return
+    }
+    const laneHeads = hasLaneHeads(shown, lanes)
+    const parts = lanes.flatMap((lane) => {
+      const entries = lane.cells[stage.n - 1]
+      if (entries.length === 0) return []
+      const uids = entries.map((entry) => entry.uid)
+      return [
+        el('div', { class: 'sq-part' }, [
+          laneHeads ? laneHead(lane) : null,
+          ...entries.map((entry) => el('div', { class: 'sq-line' }, [entry.kind === 'epic' ? epicBlock(entry, shown) : itemChip(entry, shown, lane.key), placeButton(editing, plan, entry, stage, uids)]))
+        ])
+      ]
+    })
+    fill(node, [
+      stageTurner(plan, stage, turn),
+      stage.goal ? el('p', { class: 'sq-one-goal', text: stage.goal }) : null,
+      el('div', { class: 'sq-stage-progress' }, [
+        bar(stage, stage.state),
+        el('span', { class: 'sq-count', text: stage.total === 0 ? STATE_WORDS[stage.state] : `${stage.done} of ${stage.total} done${stage.active > 0 ? `, ${stage.active} in progress` : ''}` })
+      ]),
+      ...parts,
+      parts.length === 0 ? el('p', { class: 'it-none', text: 'Nothing in this stage yet.' }) : null,
+      shown.editable
+        ? el('div', { class: 'sq-one-foot' }, [
+            button('Edit stage', ICONS.pencil, () => editing.start(editKey, `${editKey}.title`)),
+            button('Add a stage', ICONS.plus, () => editing.start('stage.new', 'stage.new.title'))
+          ])
+        : null
+    ])
+  }
+  draw()
+  return node
+}
+
+/**
+ * The stage on screen, between the ones before and after it.
+ *
+ * @param {Plan} plan
+ * @param {Stage} stage
+ * @param {(stage: Stage) => void} turn
+ */
+function stageTurner(plan, stage, turn) {
+  const step = (/** @type {number} */ index, /** @type {string} */ label, /** @type {string} */ icon) => {
+    const to = plan.stages[index]
+    const node = iconButton(to === undefined ? label : `${label}: ${to.title}`, icon, () => (to === undefined ? undefined : turn(to)))
+    node.disabled = to === undefined
+    return node
+  }
+  const rows = () =>
+    plan.stages.map((option) => ({ label: `${option.n} ${option.title}`, mark: stageMark(option.state, option.n, 22), current: option.uid === stage.uid, run: () => turn(option) }))
+  const place = `Stage ${stage.n} of ${plan.stages.length}${stage.n === plan.current ? ' · now' : ''}`
+  return el('div', { class: 'sq-turn' }, [
+    step(stage.n - 2, 'The stage before', ICONS.chevronLeft),
+    el('button', { class: 'sq-turn-name', attrs: { type: 'button', 'aria-haspopup': 'dialog' }, on: { click: () => openSheet({ title: 'Stages', groups: [{ rows: rows() }] }) } }, [
+      stageMark(stage.state, stage.n, 24),
+      el('span', { class: 'sq-turn-words' }, [el('span', { class: 'sq-turn-place', text: place }), el('span', { class: 'sq-turn-title', text: stage.title })]),
+      lineIcon(ICONS.chevronDown, 14, 2)
+    ]),
+    step(stage.n, 'The stage after', ICONS.chevronRight)
+  ])
+}
+
+/**
+ * What a drag does on a desktop, in an item's menu: a step up or down in its
+ * stage, into another stage, or out of them all.
+ *
+ * @param {Editing} editing
+ * @param {Plan} plan
+ * @param {PlanEntry | ItemSummary} item
+ * @param {Stage | null} stage the one it is in
+ * @param {number[]} uids what its lane has in that stage, top to bottom
+ */
+function placeButton(editing, plan, item, stage, uids) {
+  const move = async (/** @type {Stage | null} */ to) => {
+    if ((await editing.call('placeItem', item.uid, to?.uid ?? null, null, YOU)) === undefined) return
+    toast(to === null ? `${item.id} is in no stage now` : `${item.id} is in stage ${to.n} now`)
+  }
+  const step = (/** @type {-1 | 1} */ direction, /** @type {string} */ label, /** @type {string} */ icon) => {
+    const to = stage === null ? null : stepInStage(uids, item.uid, direction)
+    if (stage === null || to === null) return []
+    return [{ label, mark: lineIcon(icon, 18, 1.8), run: () => editing.call('placeItem', to.item, stage.uid, to.before, YOU) }]
+  }
+  const rest = 'rest' in item && item.rest ? item.rest.tasks : []
+  return moreButton(
+    `${item.id} ${item.title}`,
+    () => [
+      { rows: [...step(-1, 'Move up', ICONS.up), ...step(1, 'Move down', ICONS.down)] },
+      {
+        caption: 'Move to stage',
+        rows: [
+          ...plan.stages.map((option) => ({
+            label: `${option.n} ${option.title}`,
+            mark: stageMark(option.state, option.n, 22),
+            current: option.uid === stage?.uid,
+            run: () => (option.uid === stage?.uid ? undefined : move(option))
+          })),
+          ...(stage === null ? [] : [{ label: 'No stage', mark: lineIcon(ICONS.close, 18, 1.8), run: () => move(null) }])
+        ]
+      }
+    ],
+    rest.length > 0 ? [`Holds ${listed(rest)}.`] : []
+  )
+}
 
 /**
  * A stage's number in a circle: a check when it is done.
@@ -283,9 +441,9 @@ function stageEditor(editing, shown, stage, classes) {
     lineField(editing, `${key}.title`, { value: stage.title, label: `Stage ${stage.n} title`, placeholder: 'What this stage is', className: 'floti-input sq-input', onEnter: () => void save(), onEscape: close }),
     textArea(editing, `${key}.goal`, { value: stage.goal, label: `Stage ${stage.n} goal`, placeholder: 'Goal: what is true when it is done', rows: 2, onSave: () => void save(), onCancel: close }),
     el('div', { class: 'sq-stage-tools' }, [
-      iconButton('Move it earlier', ICONS.chevronLeft, () => move(stage.n - 1), stage.n === 1 ? 'is-off' : ''),
-      iconButton('Move it later', ICONS.chevronRight, () => move(stage.n + 1), stage.n === count ? 'is-off' : ''),
-      iconButton('Delete this stage', TRASH, () => void remove(), 'sq-delete'),
+      iconButton('Move it earlier', ICONS.chevronLeft, () => move(stage.n - 1), stage.n === 1 ? 'is-off' : '', 'Earlier'),
+      iconButton('Move it later', ICONS.chevronRight, () => move(stage.n + 1), stage.n === count ? 'is-off' : '', 'Later'),
+      iconButton('Delete this stage', TRASH, () => void remove(), 'sq-delete', 'Delete'),
       el('span', { class: 'it-grow' }),
       button('Save', null, () => void save(), 'primary'),
       button('Cancel', null, close, 'ghost')
@@ -308,22 +466,24 @@ function addStageButton(editing) {
  *
  * @param {Editing} editing
  * @param {Shown} shown
+ * @param {(uid: number) => void} [onAdded]
  */
-function addStageForm(editing, shown) {
+function addStageForm(editing, shown, onAdded) {
   const close = () => editing.close('stage.new')
   const save = async () => {
     const title = editing.field('stage.new.title', () => el('input'))
     const goal = editing.field('stage.new.goal', () => el('textarea'))
     if (title.value.trim() === '') return
-    const made = await editing.call('addStage', shown.plan.owner.uid, { title: title.value.trim(), goal: goal.value.trim() }, YOU)
+    const made = /** @type {{ uid: number } | undefined} */ (await editing.call('addStage', shown.plan.owner.uid, { title: title.value.trim(), goal: goal.value.trim() }, YOU))
     if (made === undefined) return
+    onAdded?.(made.uid)
     title.value = ''
     goal.value = ''
     title.focus()
   }
   return el('div', { class: 'sq-stage is-editing is-new' }, [
     el('div', { class: 'sq-stage-line' }, [stageMark('empty', shown.plan.stages.length + 1), el('span', { class: 'sq-stage-new', text: 'New stage' })]),
-    lineField(editing, 'stage.new.title', { label: 'New stage title', placeholder: 'What this stage is · Enter adds', className: 'floti-input sq-input', onEnter: () => void save(), onEscape: close }),
+    lineField(editing, 'stage.new.title', { label: 'New stage title', placeholder: withKeys('What this stage is', 'Enter adds'), className: 'floti-input sq-input', onEnter: () => void save(), onEscape: close }),
     textArea(editing, 'stage.new.goal', { value: '', label: 'New stage goal', placeholder: 'Goal: what is true when it is done', rows: 2, onSave: () => void save(), onCancel: close }),
     el('div', { class: 'sq-stage-tools' }, [el('span', { class: 'it-grow' }), button('Add', null, () => void save(), 'primary'), button('Close', null, close, 'ghost')])
   ])
@@ -337,7 +497,7 @@ function laneHead(lane) {
       'button',
       { class: 'sq-lane-head', title: `${epic.id} ${epic.title} · ${epic.status.name}\n${epic.progress.done} of ${epic.progress.total} tasks done`, attrs: { type: 'button' }, on: opens((how) => openItem(epic, how)) },
       [
-        el('span', { class: 'sq-lane-top' }, [statusIcon(epic.status, 13), el('span', { class: 'sq-mono', text: epic.id }), el('span', { class: 'it-grow' }), swatch(epic.project.colour, 7)]),
+        el('span', { class: 'sq-lane-top' }, [statusIcon(epic.status, 13), el('span', { class: 'sq-mono', text: epic.id }), statusWord(epic.status), el('span', { class: 'it-grow' }), ...projectMark(epic.project)]),
         el('span', { class: 'sq-lane-title', text: epic.title }),
         el('span', { class: 'sq-lane-foot' }, [
           bar(epic.progress, epic.progress.total > 0 && epic.progress.done === epic.progress.total ? 'done' : 'active'),
@@ -374,7 +534,8 @@ function stageCell(editing, shown, stage, lane, entries) {
 
 /**
  * A task in a stage: its status, ID and title, a mark when the order puts
- * it before something it waits on, and the session on it.
+ * it before something it waits on, and the session on it. A phone says in
+ * words what the marks' tooltip says.
  *
  * @param {PlanEntry | ItemSummary} item
  * @param {Shown} shown
@@ -384,24 +545,29 @@ function stageCell(editing, shown, stage, lane, entries) {
 function itemChip(item, shown, lane, compact = false) {
   const notes = shown.notes.get(item.id) ?? []
   const finished = item.status.group === 'done' || item.status.group === 'closed'
+  const touch = isTouch()
+  const oneLine = compact && !touch
   const title = [`${item.id} ${item.title}`, `${item.status.name}${item.epic && shown.plan.owner.kind === 'initiative' ? ` · epic ${item.epic.id}` : ''}`, ...notes.map((note) => `Out of order: ${note}`), 'Drag it to another stage']
   return el(
     'button',
     {
-      class: ['sq-item', compact ? 'is-compact' : '', finished ? 'is-finished' : '', notes.length > 0 ? 'is-conflict' : ''].filter(Boolean).join(' '),
+      class: ['sq-item', oneLine ? 'is-compact' : '', finished ? 'is-finished' : '', notes.length > 0 ? 'is-conflict' : ''].filter(Boolean).join(' '),
       title: title.join('\n'),
-      attrs: { type: 'button', draggable: 'true', 'data-uid': item.uid, 'data-lane': lane },
+      attrs: { type: 'button', draggable: touch ? null : 'true', 'data-uid': item.uid, 'data-lane': lane },
       on: opens((how) => openItem(item, how))
     },
     [
       el('span', { class: 'sq-item-top' }, [
         statusIcon(item.status, 12),
         el('span', { class: 'sq-mono', text: item.id }),
-        compact ? el('span', { class: 'sq-item-title work-ellip', text: item.title }) : el('span', { class: 'it-grow' }),
-        notes.length > 0 ? el('span', { class: 'sq-warn-mark' }, [lineIcon(ICONS.alert, 11, 2)]) : null,
-        item.session ? sessionTile(item.session) : null
+        statusWord(item.status),
+        oneLine ? el('span', { class: 'sq-item-title work-ellip', text: item.title }) : el('span', { class: 'it-grow' }),
+        notes.length > 0 && !touch ? el('span', { class: 'sq-warn-mark' }, [lineIcon(ICONS.alert, 11, 2)]) : null,
+        item.session && !touch ? sessionTile(item.session) : null
       ]),
-      compact ? null : el('span', { class: 'sq-item-title', text: item.title })
+      oneLine ? null : el('span', { class: 'sq-item-title', text: item.title }),
+      ...(touch ? notes.map((note) => el('span', { class: 'sq-item-note' }, [lineIcon(ICONS.alert, 13, 2), el('span', { text: note })])) : []),
+      item.session && touch ? sessionChip(item.session, '') : null
     ]
   )
 }
@@ -425,7 +591,7 @@ function epicBlock(entry, shown) {
     {
       class: 'sq-epic',
       title: `${entry.id} ${entry.title} · ${entry.status.name}\n${words}: ${rest.tasks.length} ${rest.tasks.length === 1 ? 'task' : 'tasks'}, ${rest.done} done${rest.tasks.length > 0 ? `\n${rest.tasks.join(', ')}` : ''}\nDrag it to another stage`,
-      attrs: { type: 'button', draggable: 'true', 'data-uid': entry.uid, 'data-lane': lane },
+      attrs: { type: 'button', draggable: isTouch() ? null : 'true', 'data-uid': entry.uid, 'data-lane': lane },
       on: opens((how) => openItem(entry, how))
     },
     [
@@ -442,26 +608,36 @@ function epicBlock(entry, shown) {
 
 /**
  * The open work in no stage. Its chips are dragged into a stage; dropping a
- * placed one here takes it out of its stage.
+ * placed one here takes it out of its stage. On a phone their menus do that.
  *
  * @param {Editing} editing
  * @param {ItemSummary[]} items
  * @param {Shown} shown
  */
 function unplacedTray(editing, items, shown) {
+  const { stages } = shown.plan
+  const hint = isTouch()
+    ? stages.length === 0
+      ? 'Add a stage, then move work into it.'
+      : 'Move one into a stage from its menu.'
+    : items.length === 0
+      ? 'Drop it here to take it out of its stage.'
+      : stages.length === 0
+        ? 'Add a stage, then drag work into it.'
+        : 'Drag one into a stage.'
   const tray = el('div', { class: items.length === 0 ? 'sq-tray is-idle' : 'sq-tray', attrs: { 'data-out': 'true' } }, [
     el('div', { class: 'sq-tray-head' }, [
       el('h3', { class: 'sq-tray-title', text: 'Not in a stage' }),
       items.length > 0 ? el('span', { class: 'sq-tray-count', text: String(items.length) }) : null,
-      el('span', {
-        class: 'it-hint',
-        text: items.length === 0 ? 'Drop it here to take it out of its stage.' : shown.plan.stages.length === 0 ? 'Add a stage, then drag work into it.' : 'Drag one into a stage.'
-      })
+      el('span', { class: 'it-hint', text: hint })
     ]),
     el(
       'div',
       { class: 'sq-tray-items' },
-      items.map((item) => (item.kind === 'epic' ? itemChip({ ...item }, shown, `epic ${item.id}`, true) : itemChip(item, shown, item.epic ? `epic ${item.epic.id}` : '', true)))
+      items.map((item) => {
+        const chip = item.kind === 'epic' ? itemChip({ ...item }, shown, `epic ${item.id}`, true) : itemChip(item, shown, item.epic ? `epic ${item.epic.id}` : '', true)
+        return isTouch() && stages.length > 0 ? el('div', { class: 'sq-line' }, [chip, placeButton(editing, shown.plan, item, null, [])]) : chip
+      })
     )
   ])
   wireDrops(editing, tray)

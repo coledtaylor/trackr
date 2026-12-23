@@ -41,3 +41,31 @@
   gap: 8px;
   align-items: flex-start;
 }
+
+/* Touch: see shared/work.css */
+
+/* A page scrolls inside its view: the document itself never moves. */
+:root[data-touch] :is(.view, .view-item, .view-workflow, .view-project) {
+  overflow-x: clip;
+}
+
+/* A word in a line is small to look at and 44px to the touch. */
+:root[data-touch] .crumb {
+  position: relative;
+  text-align: left;
+}
+
+:root[data-touch] .crumb::after {
+  content: '';
+  position: absolute;
+  inset: -14px -7px;
+}
+
+:root[data-touch] .counts {
+  font-size: 13px;
+}
+
+:root[data-touch] .quiet {
+  font-size: 14px;
+  line-height: 20px;
+}

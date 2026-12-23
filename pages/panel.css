@@ -479,3 +479,208 @@ body {
   border-top: 1px solid var(--floti-border);
 }
 
+
+/* Touch: see shared/work.css */
+
+:root[data-touch] .find {
+  height: var(--work-touch);
+  margin: 8px var(--work-edge);
+  gap: 10px;
+  padding: 0 14px;
+}
+
+:root[data-touch] .find input {
+  font-size: 16px;
+}
+
+:root[data-touch] .scroll {
+  padding: 0 var(--work-edge) 12px;
+  overscroll-behavior: contain;
+}
+
+:root[data-touch] .cap-row {
+  min-height: 32px;
+  padding: 4px 0;
+}
+
+:root[data-touch] .cap-row.later {
+  min-height: var(--work-touch);
+  padding-top: 8px;
+}
+
+:root[data-touch] .cap-note {
+  font-size: 13px;
+}
+
+:root[data-touch] .cap-add {
+  width: auto;
+  height: var(--work-touch);
+  margin-right: -10px;
+  padding: 0 10px;
+  grid-auto-flow: column;
+  gap: 6px;
+  color: var(--floti-accent-text);
+  font-size: 14px;
+}
+
+:root[data-touch] :is(.quiet, .state-text) {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:root[data-touch] .state-title {
+  font-size: 17px;
+  line-height: 22px;
+}
+
+:root[data-touch] .scroll > .work-item-row {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 10px 8px;
+}
+
+/* A task under way: the title first, on as many lines as it takes. */
+:root[data-touch] .dn {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  gap: 6px;
+  font-size: 15px;
+}
+
+:root[data-touch] .dn-line {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+:root[data-touch] .dn-line > .work-grow {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .dn-meta {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding-left: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .dn-meta > .work-status-word::after {
+  content: ' ·';
+}
+
+/* The session takes a line of its own, so no dot leads to it. */
+:root[data-touch] .dn-meta > .dn-dot {
+  display: none;
+}
+
+:root[data-touch] .dn-meta > .dn-session {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .prow {
+  height: auto;
+  min-height: 52px;
+  margin: 0 -8px;
+}
+
+:root[data-touch] .prow-main {
+  min-height: 52px;
+  gap: 12px;
+  padding: 6px 4px 6px 8px;
+  font-size: 15px;
+}
+
+:root[data-touch] .prow-main .work-tile {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+
+:root[data-touch] .prow-main .work-tile[data-width='3'] {
+  width: 38px;
+}
+
+:root[data-touch] .prow-main .work-tile[data-width='4'] {
+  width: 46px;
+}
+
+:root[data-touch] .count {
+  font-size: 13px;
+}
+
+/* On a phone the open page covers the list: no row is the one on screen, and
+ * none is hovered, so the count stays. */
+:root[data-touch] .prow-main .count {
+  visibility: visible;
+}
+
+:root[data-touch] .chev {
+  width: var(--work-touch);
+  height: 52px;
+  margin-right: 0;
+}
+
+:root[data-touch] .projects {
+  margin: 0 -8px 8px 23px;
+  padding-left: 8px;
+}
+
+:root[data-touch] .jrow {
+  height: auto;
+  min-height: var(--work-touch);
+  gap: 12px;
+  padding: 8px;
+  font-size: 15px;
+}
+
+:root[data-touch] .jrow .work-ellip {
+  color: var(--floti-fg);
+}
+
+:root[data-touch] .jrow-add .work-ellip {
+  color: var(--floti-fg-muted);
+}
+
+/* The form: its buttons stay over the keyboard and the phone's own bar. */
+:root[data-touch] .new-head {
+  height: auto;
+  min-height: 52px;
+  padding: 0 var(--work-edge);
+  border-bottom: 0;
+}
+
+:root[data-touch] .new-head-title {
+  font-size: 17px;
+  line-height: 22px;
+}
+
+:root[data-touch] .new-body {
+  padding: 4px var(--work-edge) 16px;
+  gap: 16px;
+  overscroll-behavior: contain;
+}
+
+:root[data-touch] .new-body .work-form-title {
+  height: revert-layer;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+:root[data-touch] .new-body .work-form-description {
+  height: 112px;
+}
+
+:root[data-touch] .portfolio-description {
+  height: 76px;
+  line-height: 24px;
+}
+
+:root[data-touch] .new-foot {
+  padding: 12px var(--work-edge);
+}
+
+:root[data-touch] .new-foot > .floti-button {
+  flex: 1;
+  height: revert-layer;
+  justify-content: center;
+}
