@@ -9,10 +9,11 @@
  * has stages, or, in an initiative, its lane of the initiative's.
  */
 
-import { ICONS, colourVar, el, lineIcon, priorityGlyph, sessionChip, statusIcon, swatch, tile, tint, toast, waitsMark } from '../shared/dom.js'
+import { ICONS, colourVar, el, lineIcon, rowPriority, sessionChip, statusIcon, statusWord, swatch, tile, tint, toast, waitsMark } from '../shared/dom.js'
 import { age, epicGroups, priorityMark } from '../shared/logic.js'
+import { withKeys } from '../shared/touch.js'
 import { openItem, openPortfolio, openProject, opens } from '../shared/work.js'
-import { button, chip, descriptionSection, editorActions, lineField, linksCard, priorityChip, propertiesCard, propertySelect, stamp, statusChip, titleBlock } from './edit.js'
+import { button, chip, descriptionSection, editorActions, headAction, lineField, linksCard, priorityChip, propertiesCard, propertySelect, stamp, statusChip, titleBlock } from './edit.js'
 import { referencesCard } from './references.js'
 import { sequencePrompt, sequenceSection } from './sequence.js'
 import { stageChip } from './task.js'
@@ -92,8 +93,8 @@ function head(data, editing, span) {
       ]),
       titleBlock(editing, item),
       el('div', { class: 'it-chips' }, [
-        statusChip(data),
-        priorityChip(data),
+        statusChip(data, editing),
+        priorityChip(data, editing),
         chip([lineIcon(ICONS.home, 12, 2), swatch(item.project.colour, 8), item.project.name], {
           onOpen: (how) => openProject(item.project, how),
           title: 'Home project: open it'
@@ -111,7 +112,7 @@ function head(data, editing, span) {
         span > 0 ? el('span', { class: 'it-span', text: span === 1 ? 'in 1 project' : `spans ${span} projects` }) : null
       ])
     ]),
-    button('Copy ID', ICONS.copy, () => void editing.copy(item.id, item.id))
+    headAction(editing, item)
   ])
 }
 
@@ -196,12 +197,13 @@ function groupBox(data, group) {
         [
           statusIcon(task.status, 14),
           el('span', { class: 'it-mono it-task-id', text: task.id }),
+          statusWord(task.status),
           el('span', { class: 'it-task-title' }, [
             el('span', { class: 'work-ellip', text: task.title }),
             task.session ? sessionChip(task.session, task.session.activeAt ? age(task.session.activeAt) : '') : null,
             task.waitingOn.length > 0 ? waitsMark(task.waitingOn) : null
           ]),
-          priorityGlyph(priorityMark(rank, priorities.length), task.priority.name)
+          rowPriority(priorityMark(rank, priorities.length), task.priority.name)
         ]
       )
     })
@@ -243,7 +245,7 @@ function addTask(data, editing) {
   return el('div', { class: 'it-add-task-form it-box' }, [
     el('div', { class: 'it-add-task-row' }, [
       lineIcon(ICONS.plus, 14, 1.7),
-      lineField(editing, 'task.title', { label: 'Title of the new task', placeholder: 'Title · Enter saves', className: 'it-bare-input', onEnter: () => void save(), onEscape: close }),
+      lineField(editing, 'task.title', { label: 'Title of the new task', placeholder: withKeys('Title', 'Enter saves'), className: 'it-bare-input', onEnter: () => void save(), onEscape: close }),
       project
     ]),
     el('div', { class: 'it-add-task-foot' }, [editorActions(() => void save(), close, 'Esc closes')])

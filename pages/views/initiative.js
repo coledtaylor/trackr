@@ -7,10 +7,11 @@
  * links beside them. Everything is edited in place.
  */
 
-import { ICONS, el, lineIcon, selectFace, statusIcon, swatch, toast } from '../shared/dom.js'
+import { ICONS, el, lineIcon, selectFace, statusIcon, statusWord, swatch, toast } from '../shared/dom.js'
 import { listed } from '../shared/logic.js'
+import { withKeys } from '../shared/touch.js'
 import { openItem, openPortfolio, openProject, opens } from '../shared/work.js'
-import { button, chip, descriptionSection, editorActions, lineField, linksCard, priorityChip, propertiesCard, propertySelect, stamp, statusChip, titleBlock } from './edit.js'
+import { chip, descriptionSection, editorActions, headAction, lineField, linksCard, priorityChip, propertiesCard, propertySelect, stamp, statusChip, titleBlock } from './edit.js'
 import { referencesCard } from './references.js'
 import { sequenceSection, stageBar } from './sequence.js'
 import { criteriaSection, trackingSection } from './task.js'
@@ -71,8 +72,8 @@ function head(data, editing) {
       ]),
       titleBlock(editing, item),
       el('div', { class: 'it-chips' }, [
-        statusChip(data),
-        priorityChip(data),
+        statusChip(data, editing),
+        priorityChip(data, editing),
         chip([lineIcon(ICONS.home, 12, 2), swatch(item.project.colour, 8), item.project.name], {
           onOpen: (how) => openProject(item.project, how),
           title: 'Home project: open it'
@@ -80,7 +81,7 @@ function head(data, editing) {
         el('span', { class: 'it-span', text: epics === 0 ? 'no epics yet' : `${epics === 1 ? '1 epic' : `${epics} epics`}${spans > 1 ? ` · spans ${spans} projects` : ' · in 1 project'}` })
       ])
     ]),
-    button('Copy ID', ICONS.copy, () => void editing.copy(item.id, item.id))
+    headAction(editing, item)
   ])
 }
 
@@ -124,6 +125,7 @@ function epicRow(epic, plan) {
     [
       statusIcon(epic.status, 14),
       el('span', { class: 'it-mono it-task-id', text: epic.id }),
+      statusWord(epic.status),
       el('span', { class: 'in-epic-title' }, [el('span', { class: 'work-ellip', text: epic.title }), swatch(epic.project.colour, 7)]),
       el('span', { class: 'in-epic-progress' }, [
         stageBar(progress, finished ? 'done' : 'active'),
@@ -187,9 +189,9 @@ function addEpic(data, editing) {
   return el('div', { class: 'it-add-task-form in-add-form' }, [
     el('div', { class: 'it-add-task-row' }, [
       lineIcon(ICONS.epic, 14, 1.7),
-      lineField(editing, 'epic.title', { label: 'Title of the new epic', placeholder: `New epic in ${item.title} · Enter saves`, className: 'it-bare-input', onEnter: () => void save(), onEscape: close }),
+      lineField(editing, 'epic.title', { label: 'Title of the new epic', placeholder: withKeys(`New epic in ${item.title}`, 'Enter saves'), className: 'it-bare-input', onEnter: () => void save(), onEscape: close }),
       project
     ]),
-    el('div', { class: 'it-add-task-foot' }, [editorActions(() => void save(), close, `Its tasks can be in any ${portfolio.name} project. Esc closes`)])
+    el('div', { class: 'it-add-task-foot' }, [editorActions(() => void save(), close, 'Esc closes', `Its tasks can be in any ${portfolio.name} project.`)])
   ])
 }

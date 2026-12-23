@@ -525,3 +525,167 @@
     display: none;
   }
 }
+
+/* Touch: see shared/work.css. A list, never the board. */
+
+:root[data-touch] .pj-head {
+  padding: 12px var(--work-edge);
+  align-items: flex-start;
+}
+
+:root[data-touch] .pj-title {
+  flex: 1;
+}
+
+:root[data-touch] .pj-title h1 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+:root[data-touch] .pj-crumbs {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .pj-crumbs .crumb {
+  font-size: 13px;
+}
+
+:root[data-touch] .pj-place {
+  flex: 0 1 auto;
+  font-size: 13px;
+}
+
+:root[data-touch] .pj-crumbs > .crumb-sep {
+  display: none;
+}
+
+:root[data-touch] .pj-progress {
+  order: 1;
+  flex: 1 0 100%;
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  font-size: 13px;
+  white-space: normal;
+}
+
+:root[data-touch] .pj-progress .work-segments {
+  width: 100%;
+}
+
+:root[data-touch] .pj-filters {
+  height: auto;
+  flex-wrap: wrap;
+  gap: 12px 8px;
+  padding: 12px var(--work-edge);
+  overflow: visible;
+}
+
+:root[data-touch] .pj-filters > .work-grow {
+  display: none;
+}
+
+:root[data-touch] .pj-chip {
+  position: relative;
+  height: 32px;
+  max-width: 100%;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+
+:root[data-touch] .pj-chip::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+
+/* The select itself fills the chip and what is round it, so a tap anywhere
+ * on it opens the choice. */
+:root[data-touch] .pj-select::after {
+  content: none;
+}
+
+:root[data-touch] .pj-select select {
+  max-width: 200px;
+  margin: -7px -30px;
+  padding: 0 30px;
+  height: 46px;
+}
+
+:root[data-touch] .pj-select > :is(svg, span) {
+  pointer-events: none;
+}
+
+:root[data-touch] .pj-list {
+  padding: 14px var(--work-edge) 24px;
+  overscroll-behavior: contain;
+}
+
+/* The whole head folds its group: its button covers it. */
+:root[data-touch] .pj-group-head {
+  position: relative;
+  height: var(--work-touch);
+  padding: 0 14px 0 4px;
+}
+
+:root[data-touch] .pj-group-head > .pj-icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+:root[data-touch] .pj-group-head > .pj-icon-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+:root[data-touch] .pj-row {
+  height: auto;
+  min-height: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+:root[data-touch] .pj-row-id.work-id {
+  font-size: 13px;
+}
+
+:root[data-touch] .pj-row-title {
+  flex: 1 0 100%;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-right: 0;
+}
+
+:root[data-touch] .pj-row-title > .work-ellip {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .pj-row-epic {
+  order: 2;
+  display: flex;
+  padding-right: 0;
+}
+
+:root[data-touch] .pj-row-epic:empty {
+  display: none;
+}
+
+:root[data-touch] .pj-row-age {
+  display: block;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+:root[data-touch] .pj-refs-body {
+  padding: 4px 8px 8px 14px;
+}

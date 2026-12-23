@@ -494,3 +494,385 @@ button {
 [data-sort-row].work-dragging .work-grip {
   cursor: grabbing;
 }
+
+/*
+ * Touch
+ *
+ * Floti's phone app sets `data-touch` on <html>. Everything under it is for a
+ * finger: at least 44px to the touch, text at reading size, long text on as
+ * many lines as it needs, nothing that shows only under a pointer. Floti's
+ * primitives have sizes of their own there, in Floti's sheet: `revert-layer`
+ * gives them back where a rule above fixed one for a mouse.
+ *
+ * The desktop never has the attribute, however narrow its panes are.
+ */
+
+:root[data-touch] {
+  /* What a row, a button or a field measures, and the air round a page. */
+  --work-touch: var(--floti-control, 48px);
+  --work-edge: 16px;
+  /* Under what is fixed to the screen's foot. Floti's sheet keeps <body> clear
+   * of the phone's own bar, so what is in the page needs none of this. */
+  --work-foot: calc(12px + var(--floti-safe-bottom, 0px));
+}
+
+:root[data-touch] body {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* A finger leaves the last thing it pressed hovered: only the press shows. */
+:root[data-touch] :is(.prow, .jrow, .cap-add, .chev, .work-item-row, .work-sheet-row:not([aria-current]), .pj-row, .pj-icon-button, .pf-row, .pf-epic, .wf-add, .it-dep, .it-link, .it-other, .it-add-row, .it-task, .it-order-row, .in-epic):hover {
+  background: transparent;
+}
+
+:root[data-touch] :is(.dn, .prow, .jrow, .cap-add, .work-item-row, .work-sheet-row, .pj-row, .pf-card, .pf-init, .pf-row, .pf-epic, .wf-add, .it-link-main, .it-other, .it-add-row, .it-task, .it-order-row, .in-epic, .sq-item, .sq-turn-name):active {
+  background: var(--floti-active);
+}
+
+:root[data-touch] .work-ellip {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:root[data-touch] :is(.work-id, .work-kind:not(button)) {
+  font-size: 13px;
+}
+
+:root[data-touch] .work-cap {
+  font-size: 11px;
+}
+
+:root[data-touch] :is(.work-status-word, .work-project-word) {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--floti-fg-muted);
+}
+
+/* The title takes a line, under what the item is. */
+:root[data-touch] .work-item-row {
+  height: auto;
+  min-height: 60px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+:root[data-touch] .work-item-row > .work-grow {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+:root[data-touch] .work-item-row > .work-swatch {
+  margin-left: auto;
+}
+
+/* An ID in monospace sits high beside words: on one baseline they line up, and
+ * the icons, which have none, are centred. */
+:root[data-touch] :is(.work-item-row, .work-waits, .work-chip, .dn-line, .pj-row, .pf-row-line, .pf-epic-line, .pf-init-top, .pf-row-meta, .it-crumbs, .it-task, .in-epic, .it-other, .sq-item-top, .sq-lane-top) {
+  align-items: baseline;
+}
+
+:root[data-touch] :is(.work-item-row, .work-waits, .work-chip, .dn-line, .pj-row, .pf-row-line, .pf-epic-line, .pf-init-top, .pf-row-meta, .it-task, .in-epic, .it-other, .it-other-project, .sq-item-top, .sq-lane-top) > :is(svg, .work-swatch, .pf-init-icon, .pf-waits-arrow, .work-priority, .in-epic-progress) {
+  align-self: center;
+}
+
+/* Chips: a session and what a task waits on, in words that wrap. */
+:root[data-touch] .work-chip {
+  height: auto;
+  min-height: 24px;
+  padding: 3px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: normal;
+}
+
+:root[data-touch] .work-chip-id {
+  font-size: 12px;
+}
+
+:root[data-touch] .work-chip-session {
+  flex-shrink: 1;
+  max-width: 100%;
+}
+
+:root[data-touch] .work-waits {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .work-priority {
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--floti-fg-muted);
+}
+
+:root[data-touch] .work-grip {
+  width: 44px;
+  height: var(--work-touch);
+}
+
+/* A long choice shows whole, on two lines when it needs them. */
+:root[data-touch] :is(.it-select, .work-dialog-field select) {
+  height: auto;
+  min-height: var(--work-touch);
+}
+
+:root[data-touch] .work-select-face selectedcontent {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Over the foot of a page and the keyboard, clear of the phone's own bar. */
+:root[data-touch] .work-toast {
+  bottom: calc(var(--work-touch) + 24px + var(--work-foot));
+  width: calc(100% - 2 * var(--work-edge));
+  max-width: 480px;
+  min-height: var(--work-touch);
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:root[data-touch] .work-toast[hidden] {
+  display: none;
+}
+
+/* A page's one action, at its foot, where a thumb is. */
+.work-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 12px var(--work-edge, 16px);
+  background: var(--floti-surface);
+  border-top: 1px solid var(--floti-border);
+}
+
+/* While something is typed the keyboard has half the screen: the foot leaves the
+ * rest to the page. It is back a moment after, never under the tap that saved. */
+:root[data-touch] .work-foot {
+  transition: visibility 0s 300ms;
+}
+
+:root[data-touch] :has(:is(input:not([type='checkbox']), textarea):focus) > .work-foot {
+  visibility: hidden;
+  transition-delay: 0s;
+}
+
+.work-foot > .floti-button {
+  width: 100%;
+  height: revert-layer;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* A dialog is a sheet at the foot, over the keyboard. The width it was given
+ * is for a desktop. */
+:root[data-touch] .work-dialog {
+  width: 100% !important;
+  max-width: 640px;
+  max-height: calc(100% - 24px - var(--floti-safe-top, 0px));
+  margin: auto auto 0;
+  padding: 0 var(--floti-safe-right, 0px) 0 var(--floti-safe-left, 0px);
+  border-width: 1px 0 0;
+  border-radius: 16px 16px 0 0;
+  font-size: 15px;
+}
+
+:root[data-touch] .work-dialog-head {
+  height: auto;
+  min-height: 56px;
+  padding: 12px var(--work-edge);
+  border-bottom: 0;
+}
+
+/* Its foot has a Cancel, where the thumb is. */
+:root[data-touch] .work-dialog-head > .floti-icon-button {
+  display: none;
+}
+
+:root[data-touch] .work-dialog-tile {
+  width: 32px;
+  height: 32px;
+}
+
+:root[data-touch] .work-dialog-title {
+  font-size: 17px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-touch] .work-dialog-meta {
+  font-size: 13px;
+}
+
+:root[data-touch] .work-dialog-body {
+  padding: 4px var(--work-edge) 16px;
+  gap: 16px;
+  overscroll-behavior: contain;
+}
+
+/* Over the keyboard the sheet scrolls; its fields keep their height. */
+:root[data-touch] .work-dialog-body > * {
+  flex-shrink: 0;
+}
+
+:root[data-touch] .work-dialog-text {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .work-dialog-field > span {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] .work-dialog-field .work-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .work-dialog-field :is(input, input.work-mono, select) {
+  font-size: 16px;
+}
+
+:root[data-touch] .work-dialog-field input {
+  height: revert-layer;
+}
+
+:root[data-touch] .work-dialog-error {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:root[data-touch] .work-dialog-foot {
+  padding: 12px var(--work-edge) var(--work-foot);
+}
+
+:root[data-touch] .work-dialog-foot > .floti-button {
+  flex: 1;
+  height: revert-layer;
+  justify-content: center;
+}
+
+:root[data-touch] .work-dialog-foot > .work-grow {
+  display: none;
+}
+
+/* A sheet to pick from (dialog.js openSheet) */
+
+.work-sheet .work-dialog-tile {
+  display: none;
+}
+
+.work-sheet .work-dialog-body {
+  gap: 12px;
+}
+
+.work-sheet-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-sheet-group > .work-cap {
+  padding: 4px 0;
+}
+
+.work-sheet-row {
+  width: calc(100% + 16px);
+  min-height: var(--work-touch, 48px);
+  margin: 0 -8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--floti-radius);
+  background: transparent;
+  color: var(--floti-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.work-sheet-row:hover {
+  background: var(--floti-hover);
+}
+
+.work-sheet-row[aria-current] {
+  background: var(--floti-active);
+}
+
+.work-sheet-row.is-danger {
+  color: var(--floti-danger);
+}
+
+.work-sheet-row:disabled {
+  color: var(--floti-fg-subtle);
+  cursor: default;
+}
+
+.work-sheet-mark {
+  width: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.work-sheet-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.work-sheet-note {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The new task form */
+
+:root[data-touch] .work-kinds {
+  align-self: stretch;
+}
+
+:root[data-touch] button.work-kind {
+  flex: 1;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: var(--floti-radius);
+  font-size: 14px;
+}
+
+:root[data-touch] .work-form-title {
+  height: revert-layer;
+  font-size: 16px;
+}
+
+/* A project's and an epic's name take a row each. */
+:root[data-touch] .work-form-grid {
+  gap: 14px 12px;
+}
+
+:root[data-touch] .work-form-grid > :nth-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+
+:root[data-touch] .work-form-description {
+  height: 112px;
+  flex-shrink: 0;
+  line-height: 24px;
+}
+
+:root[data-touch] .work-form-hint {
+  font-size: 13px;
+  line-height: 18px;
+}

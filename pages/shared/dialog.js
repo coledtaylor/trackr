@@ -2,7 +2,8 @@
  * A dialog inside the page, over whatever the page shows: the confirmation a
  * delete asks for, and the new task form in a tab. Floti has no dialog for
  * plugins, so this is the page's own: a modal `<dialog>`, which takes the
- * focus, keeps it inside, and closes on Escape.
+ * focus, keeps it inside, and closes on Escape. On a phone it is a sheet at
+ * the foot of the page, and `openSheet` is one that holds a list to pick from.
  */
 
 import { ICONS, el, lineIcon } from './dom.js'
@@ -77,6 +78,61 @@ export function openDialog(options) {
       for (const button of dialogElement.querySelectorAll('.work-dialog-foot button')) /** @type {HTMLButtonElement} */ (button).disabled = value
     }
   }
+}
+
+/**
+ * A row of a sheet: what it says, and what picking it does. `current` marks
+ * the one of a choice that is set; `refused` says why it cannot be picked now.
+ *
+ * @typedef {{ label: string, run: () => unknown, mark?: Node | null, danger?: boolean, current?: boolean, refused?: string | null }} SheetRow
+ * @typedef {{ caption?: string, rows: SheetRow[] }} SheetGroup
+ */
+
+/**
+ * A list to pick from, over the page: a row's menu, or the values of a field.
+ * Picking one closes the sheet, then does it. Cancel is its last button.
+ *
+ * @param {{ title: string, detail?: (string | null)[], groups: SheetGroup[] }} options
+ */
+export function openSheet({ title, detail = [], groups }) {
+  const cancel = el('button', { class: 'floti-button', text: 'Cancel', attrs: { type: 'button' } })
+  const sheet = openDialog({
+    label: title,
+    icon: ICONS.more,
+    body: [
+      ...detail.map((line) => (line ? el('p', { class: 'work-dialog-text', text: line }) : null)),
+      ...groups
+        .filter((group) => group.rows.length > 0)
+        .map((group) =>
+          el('div', { class: 'work-sheet-group', attrs: { role: 'group', 'aria-label': group.caption ?? title } }, [
+            group.caption ? el('span', { class: 'work-cap', text: group.caption }) : null,
+            ...group.rows.map((row) =>
+              el(
+                'button',
+                {
+                  class: row.danger ? 'work-sheet-row is-danger' : 'work-sheet-row',
+                  attrs: { type: 'button', disabled: Boolean(row.refused), 'aria-current': row.current ? 'true' : null },
+                  on: {
+                    click: () => {
+                      sheet.close()
+                      void row.run()
+                    }
+                  }
+                },
+                [
+                  el('span', { class: 'work-sheet-mark' }, [row.mark ?? null]),
+                  el('span', { class: 'work-sheet-label' }, [row.label, row.refused ? el('span', { class: 'work-sheet-note', text: row.refused }) : null]),
+                  row.current ? lineIcon(ICONS.check, 16, 2.2) : null
+                ]
+              )
+            )
+          ])
+        )
+    ],
+    foot: [cancel]
+  })
+  sheet.node.classList.add('work-sheet')
+  cancel.addEventListener('click', () => sheet.close())
 }
 
 /** A bin: the icon of a delete. */

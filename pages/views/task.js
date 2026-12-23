@@ -6,10 +6,12 @@
  * page; everything on it is edited in place.
  */
 
-import { ICONS, el, lineIcon, svg, swatch, toast } from '../shared/dom.js'
+import { openSheet } from '../shared/dialog.js'
+import { ICONS, el, lineIcon, pageFoot, svg, swatch, toast } from '../shared/dom.js'
 import { sessionFolder, sessionPrompt, timeLabel } from '../shared/logic.js'
 import { plainText } from '../shared/markdown.js'
 import { markSession } from '../shared/sessions.js'
+import { isTouch, withKeys } from '../shared/touch.js'
 import { openItem, openPortfolio, openProject, opens, rpc } from '../shared/work.js'
 import {
   YOU,
@@ -17,6 +19,7 @@ import {
   chip,
   descriptionSection,
   editorActions,
+  headAction,
   iconButton,
   inlineText,
   lineField,
@@ -25,9 +28,11 @@ import {
   priorityChip,
   propertiesCard,
   richText,
+  rowActions,
   sectionHead,
   stamp,
   statusChip,
+  takeAway,
   textArea,
   titleBlock
 } from './edit.js'
@@ -44,7 +49,9 @@ import { referencesCard } from './references.js'
  * @typedef {{ found: ItemSummary[] | null, findSeq: number, findTimer: ReturnType<typeof setTimeout> | undefined, logAll: boolean }} TaskState
  */
 
+/** Log entries shown before "Show older". */
 const LOG_SHOWN = 8
+const LOG_SHOWN_TOUCH = 3
 const FIND_LIMIT = 8
 const FIND_DELAY_MS = 150
 
@@ -60,6 +67,9 @@ export function taskState() {
  * @param {() => void} redraw
  */
 export function taskParts(data, editing, state, redraw) {
+  const start = sessionStart(data)
+  // A phone has the page's one action at its foot, while there is work left to start on.
+  const atFoot = isTouch() && start !== null && !FINISHED.has(data.item.status.group)
   return [
     head(data, editing),
     el('div', { class: 'it-body' }, [
@@ -69,11 +79,12 @@ export function taskParts(data, editing, state, redraw) {
         dependenciesCard(data, editing, state, redraw),
         referencesCard(editing, { level: 'task', uid: data.item.uid, refs: data.item.refs, inherited: data.inherited, missing: data.missing }),
         linksCard(editing, data.item),
-        promptBlock(data),
+        atFoot ? null : promptBlock(data, start),
         el('span', { class: 'it-grow' }),
         stamp(editing, data.item)
       ])
-    ])
+    ]),
+    atFoot ? pageFoot(startButton(data.item, start)) : null
   ]
 }
 
@@ -102,8 +113,8 @@ function head(data, editing) {
       ]),
       titleBlock(editing, item),
       el('div', { class: 'it-chips' }, [
-        statusChip(data),
-        priorityChip(data),
+        statusChip(data, editing),
+        priorityChip(data, editing),
         chip([swatch(item.project.colour, 8), item.project.name], { onOpen: goProject, title: 'Open the project' }),
         item.epic
           ? chip(
@@ -119,7 +130,7 @@ function head(data, editing) {
         item.session ? sessionHolder(item, editing) : null
       ])
     ]),
-    button('Copy ID', ICONS.copy, () => void editing.copy(item.id, item.id))
+    headAction(editing, item)
   ])
 }
 
@@ -157,16 +168,23 @@ Open the sequence`,
 function sessionHolder(item, editing) {
   const session = /** @type {NonNullable<Item['session']>} */ (item.session)
   const when = session.activeAt ? timeLabel(session.activeAt) : ''
+  const release = () => void editing.call('release', item.uid)
+  const face = [lineIcon(ICONS.session, 11, 2.2), el('span', { class: 'work-ellip' }, [session.name, el('span', { attrs: { 'data-session-state': true } })])]
+  if (isTouch()) {
+    // The cross is too small for a finger: the chip opens it in words.
+    const open = () => openSheet({ title: session.name, groups: [{ rows: [{ label: 'Forget this session', mark: lineIcon(ICONS.close, 18, 1.8), run: release }] }] })
+    const chipButton = el('button', { class: 'it-chip it-chip-session it-chip-pick', attrs: { type: 'button', 'aria-haspopup': 'dialog' }, on: { click: open } }, [...face, lineIcon(ICONS.chevronDown, 11, 2)])
+    return markSession(chipButton, session, when)
+  }
   const holder = el('span', { class: 'it-chip it-chip-session' }, [
-    lineIcon(ICONS.session, 11, 2.2),
-    el('span', { class: 'work-ellip' }, [session.name, el('span', { attrs: { 'data-session-state': true } })]),
+    ...face,
     el(
       'button',
       {
         class: 'it-chip-x',
         title: 'Forget this session',
         attrs: { type: 'button', 'aria-label': 'Forget this session' },
-        on: { click: () => void editing.call('release', item.uid) }
+        on: { click: release }
       },
       [lineIcon(ICONS.close, 10, 2.2)]
     )
@@ -199,7 +217,7 @@ export function criteriaSection(item, editing) {
   const done = list.filter((criterion) => criterion.done).length
   const adder = lineField(editing, 'criterion.new', {
     label: 'Add a criterion',
-    placeholder: 'Add a criterion · Enter saves',
+    placeholder: withKeys('Add a criterion', 'Enter saves'),
     className: 'it-bare-input',
     onEnter: () => void addCriterion(item, editing)
   })
@@ -207,7 +225,11 @@ export function criteriaSection(item, editing) {
     sectionHead('Acceptance criteria', list.length > 0 ? [ring(done, list.length), el('span', { class: 'it-count', text: `${done} of ${list.length}` })] : []),
     el('div', { class: 'it-box' }, [
       ...list.map((criterion) => criterionRow(item, criterion, editing)),
-      el('label', { class: 'it-crit it-crit-add' }, [el('span', { class: 'it-crit-plus' }, [lineIcon(ICONS.plus, 14, 1.7)]), adder])
+      el('label', { class: 'it-crit it-crit-add' }, [
+        el('span', { class: 'it-crit-plus' }, [lineIcon(ICONS.plus, 14, 1.7)]),
+        adder,
+        isTouch() ? button('Add', null, () => void addCriterion(item, editing), 'primary') : null
+      ])
     ])
   ])
 }
@@ -224,45 +246,68 @@ async function addCriterion(item, editing) {
 }
 
 /**
+ * A criterion: its box, and its text, which a press opens to edit. On a phone
+ * a tap anywhere on the row checks it, and editing is in the row's menu.
+ *
  * @param {Item} item
  * @param {import('../shared/types.js').Criterion} criterion
  * @param {Editing} editing
  */
 function criterionRow(item, criterion, editing) {
   const key = `criterion.${criterion.n}`
+  const toggle = () => void editing.call('setCriteriaDone', item.uid, [criterion.n], !criterion.done)
   const check = el(
     'button',
     {
       class: 'it-check',
       title: criterion.done ? 'Uncheck' : 'Check',
       attrs: { type: 'button', role: 'checkbox', 'aria-checked': criterion.done ? 'true' : 'false', 'aria-label': plainText(criterion.text) },
-      on: { click: () => void editing.call('setCriteriaDone', item.uid, [criterion.n], !criterion.done) }
+      on: { click: toggle }
     },
     [criterion.done ? lineIcon('M5 12.5l4.5 4.5L19 7.5', 11, 3.2) : null]
   )
   if (editing.isOpen(key)) {
     const save = async () => {
-      const field = editing.field(key, () => el('input'))
-      const text = field.value.trim()
+      const text = editing.field(key, () => el('input')).value.replace(/\s+/g, ' ').trim()
       if (text === '' || text === criterion.text) {
         editing.close(key)
         return
       }
       if ((await editing.call('editCriterion', item.uid, criterion.n, text)) !== undefined) editing.close(key)
     }
+    const close = () => editing.close(key)
+    if (isTouch()) {
+      // One line of a phone holds a few words of it: an area shows it whole.
+      const area = textArea(editing, key, { value: criterion.text, label: `Criterion ${criterion.n}`, rows: 2, onSave: () => void save(), onCancel: close })
+      return el('div', { class: 'it-crit is-editing' }, [area, editorActions(() => void save(), close, '')])
+    }
     const field = lineField(editing, key, {
       value: criterion.text,
       label: `Criterion ${criterion.n}`,
       className: 'it-bare-input',
       onEnter: () => void save(),
-      onEscape: () => editing.close(key)
+      onEscape: close
     })
     return el('div', { class: 'it-crit is-editing' }, [check, field, el('span', { class: 'it-hint', text: 'Enter saves · Esc cancels' })])
   }
   return el('div', { class: criterion.done ? 'it-crit is-done' : 'it-crit' }, [
     check,
-    el('button', { class: 'it-crit-text', title: 'Edit', attrs: { type: 'button' }, on: { click: () => editing.start(key) } }, [inlineText('span', criterion.text, '', { links: false })]),
-    iconButton('Remove this criterion', ICONS.close, () => void editing.call('removeCriterion', item.uid, criterion.n), 'it-remove')
+    isTouch()
+      ? el('span', { class: 'it-crit-text', on: { click: toggle } }, [inlineText('span', criterion.text, '', { links: false })])
+      : el('button', { class: 'it-crit-text', title: 'Edit', attrs: { type: 'button' }, on: { click: () => editing.start(key) } }, [inlineText('span', criterion.text, '', { links: false })]),
+    ...rowActions(
+      plainText(criterion.text),
+      [
+        { label: 'Edit', icon: ICONS.pencil, touchOnly: true, run: () => editing.start(key) },
+        {
+          label: 'Remove this criterion',
+          icon: ICONS.close,
+          danger: true,
+          run: () => takeAway({ title: 'Remove this criterion', text: plainText(criterion.text), run: () => editing.call('removeCriterion', item.uid, criterion.n) })
+        }
+      ],
+      { extraClass: 'it-remove' }
+    )
   ])
 }
 
@@ -331,7 +376,7 @@ export function trackingSection(item, editing, state, redraw) {
       el('span', { class: 'it-sub', text: 'what the next session reads first' }),
       el('span', { class: 'it-grow' }),
       by,
-      editingNow ? null : iconButton('Edit where it stands', ICONS.pencil, () => editing.start('handoff', 'handoff.done'))
+      editingNow ? null : iconButton('Edit where it stands', ICONS.pencil, () => editing.start('handoff', 'handoff.done'), '', 'Edit')
     ]),
     el(
       'div',
@@ -394,7 +439,8 @@ function logComposer(editing) {
 function logList(item, state, redraw) {
   const entries = [...item.log.entries].reverse()
   if (entries.length === 0) return el('p', { class: 'it-none', text: 'Nothing logged yet.' })
-  const shown = state.logAll ? entries : entries.slice(0, LOG_SHOWN)
+  const limit = isTouch() ? LOG_SHOWN_TOUCH : LOG_SHOWN
+  const shown = state.logAll ? entries : entries.slice(0, limit)
   const hidden = item.log.total - shown.length
   return el('div', { class: 'it-log' }, [
     ...shown.map((entry, index) => {
@@ -412,7 +458,7 @@ function logList(item, state, redraw) {
       ])
     }),
     hidden > 0
-      ? state.logAll || entries.length <= LOG_SHOWN
+      ? state.logAll || entries.length <= limit
         ? el('p', { class: 'it-none', text: `${hidden} older ${hidden === 1 ? 'entry' : 'entries'} not shown.` })
         : el('button', {
             class: 'it-more',
@@ -441,7 +487,8 @@ function logList(item, state, redraw) {
 function dependenciesCard(data, editing, state, redraw) {
   const { item } = data
   const project = item.project.uid
-  const remove = (/** @type {() => void} */ onClick, /** @type {string} */ label) => iconButton(label, ICONS.close, onClick, 'it-remove')
+  const remove = (/** @type {ItemSummary} */ other, /** @type {() => void} */ run, /** @type {string} */ label) =>
+    rowActions(`${other.id} ${other.title}`, [{ label, icon: ICONS.close, run }], { extraClass: 'it-remove' })
   return el('div', { class: 'it-card it-deps' }, [
     el('h2', { class: 'it-h2 it-card-title', text: 'Dependencies' }),
     el('span', { class: 'work-cap it-cap', text: 'Waits on' }),
@@ -450,7 +497,7 @@ function dependenciesCard(data, editing, state, redraw) {
       : item.waitsOn.map((other) =>
           el('div', { class: 'it-dep' }, [
             otherItem(other, project, opens((how) => openItem(other, how))),
-            remove(() => void editing.edit({ waitsOn: { remove: [other.uid] } }), `Stop waiting on ${other.id}`)
+            ...remove(other, () => void editing.edit({ waitsOn: { remove: [other.uid] } }), `Stop waiting on ${other.id}`)
           ])
         )),
     el('span', { class: 'work-cap it-cap', text: 'Blocks' }),
@@ -459,7 +506,7 @@ function dependenciesCard(data, editing, state, redraw) {
       : item.blocks.map((other) =>
           el('div', { class: 'it-dep' }, [
             otherItem(other, project, opens((how) => openItem(other, how))),
-            remove(() => void editing.editOther(other.uid, { waitsOn: { remove: [item.uid] } }), `${other.id} stops waiting on this`)
+            ...remove(other, () => void editing.editOther(other.uid, { waitsOn: { remove: [item.uid] } }), `${other.id} stops waiting on this`)
           ])
         )),
     editing.isOpen('dep') ? dependencyPicker(data, editing, state, redraw) : el(
@@ -514,9 +561,11 @@ function dependencyPicker(data, editing, state, redraw) {
   })
   const query = field.value.trim()
   return el('div', { class: 'it-picker' }, [
-    el('div', { class: 'it-picker-field' }, [field, iconButton('Close', ICONS.close, close)]),
+    el('div', { class: 'it-picker-field' }, [field, iconButton('Close', ICONS.close, close, '', 'Cancel')]),
     query === '' || state.found === null
-      ? el('p', { class: 'it-hint', text: 'Enter picks the first · Esc closes' })
+      ? isTouch()
+        ? null
+        : el('p', { class: 'it-hint', text: 'Enter picks the first · Esc closes' })
       : choices.length === 0
         ? el('p', { class: 'it-none', text: 'Nothing else matches.' })
         : el(
@@ -556,34 +605,55 @@ async function search(data, editing, state, redraw) {
 // ---------------------------------------------------------------------------
 // Starting a session
 
+const FINISHED = new Set(['done', 'closed'])
+
+/**
+ * Where a session on the task starts: its project's first folder. Null when
+ * the project has none.
+ *
+ * @param {ItemOverview} data
+ * @returns {{ folder: string, place: string } | null}
+ */
+function sessionStart(data) {
+  const project = data.projects.find((candidate) => candidate.uid === data.item.project.uid)
+  const folder = project === undefined ? null : sessionFolder(project)
+  return folder === null ? null : { folder, place: project?.place ?? folder }
+}
+
+/**
+ * @param {Item} item
+ * @param {{ folder: string } | null} start
+ */
+function startButton(item, start) {
+  return el(
+    'button',
+    {
+      class: 'floti-button it-prompt-button',
+      attrs: { type: 'button', 'data-variant': 'primary', disabled: start === null },
+      on: { click: () => (start === null ? undefined : void startSession(start.folder, item)) }
+    },
+    [lineIcon(ICONS.session, 13, 1.7), `Start a session on ${item.id}`]
+  )
+}
+
 /**
  * Starts a session on the task in its project's first folder, with the
  * prompt that has it read the task first. Floti shows what it will run and the
  * user starts it or not. A project with no folder has nowhere to start one.
  *
  * @param {ItemOverview} data
+ * @param {{ folder: string, place: string } | null} start
  */
-function promptBlock(data) {
-  const { item } = data
+function promptBlock({ item }, start) {
   const prompt = sessionPrompt(item)
-  const project = data.projects.find((candidate) => candidate.uid === item.project.uid)
-  const folder = project === undefined ? null : sessionFolder(project)
   return el('div', { class: 'it-prompt' }, [
-    el(
-      'button',
-      {
-        class: 'floti-button it-prompt-button',
-        attrs: { type: 'button', 'data-variant': 'primary', disabled: folder === null },
-        on: { click: () => (folder === null ? undefined : void startSession(folder, item)) }
-      },
-      [lineIcon(ICONS.session, 13, 1.7), `Start a session on ${item.id}`]
-    ),
+    startButton(item, start),
     el(
       'p',
       { class: 'it-hint it-prompt-hint' },
-      folder === null
+      start === null
         ? [`${item.project.name} has no folder to start a session in. Add one on the portfolio's workflow page.`]
-        : ['Opens Claude Code in ', el('span', { class: 'it-mono', text: project?.place ?? folder }), ' with ', el('span', { class: 'it-mono it-nowrap', text: prompt }), '. Floti asks first.']
+        : ['Opens Claude Code in ', el('span', { class: 'it-mono', text: start.place }), ' with ', el('span', { class: 'it-mono it-nowrap', text: prompt }), '. Floti asks first.']
     )
   ])
 }

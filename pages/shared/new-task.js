@@ -4,12 +4,14 @@
  * A toggle makes it an epic instead, which has a home project and goes in an
  * initiative rather than an epic, or an initiative, which goes in neither.
  * The panel shows it in place of its list; a tab shows it in a dialog.
- * Either way Ctrl Enter creates it, and it opens in a tab.
+ * Either way Ctrl Enter creates it, and it opens in a tab. On a phone the
+ * dialog is a sheet, and the button creates it.
  */
 
 import { openDialog } from './dialog.js'
 import { el, fill, selectFace, toast } from './dom.js'
 import { carryOption } from './logic.js'
+import { isTouch } from './touch.js'
 import { announceChange, openItem, rpc } from './work.js'
 
 /**
@@ -330,7 +332,7 @@ export async function openTaskDialog(portfolioUid, projectUid) {
       meta: form.next,
       width: 520,
       body: form.body,
-      foot: [el('span', { class: 'work-dialog-hint', text: 'Ctrl Enter creates' }), el('span', { class: 'work-grow' }), cancel, form.create],
+      foot: [...(isTouch() ? [] : [el('span', { class: 'work-dialog-hint', text: 'Ctrl Enter creates' }), el('span', { class: 'work-grow' })]), cancel, form.create],
       onClose: () => {
         form.destroy()
         dialogOpen = false

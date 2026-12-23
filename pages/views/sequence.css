@@ -722,3 +722,283 @@ button.sq-lane-head:hover {
     display: none;
   }
 }
+
+/* Touch: see shared/work.css. One stage at a time, in place of the grid. */
+
+:root[data-touch] .sq {
+  padding: 16px var(--work-edge) 4px;
+  gap: 14px;
+}
+
+:root[data-touch] .sq .sq-mono {
+  font-size: 13px;
+}
+
+:root[data-touch] .sq-head {
+  flex-wrap: wrap;
+}
+
+:root[data-touch] .sq-facts {
+  flex: 1 0 100%;
+  margin-left: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+:root[data-touch] :is(.sq-owner, .sq-link) {
+  position: relative;
+  color: var(--floti-accent-text);
+}
+
+:root[data-touch] :is(.sq-owner, .sq-link)::after {
+  content: '';
+  position: absolute;
+  inset: -13px -8px;
+}
+
+.sq-one {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sq-turn {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--floti-radius);
+  background: var(--floti-surface-raised);
+}
+
+.sq-turn > .floti-icon-button {
+  width: var(--work-touch, 48px);
+  height: auto;
+  min-height: 52px;
+  flex-shrink: 0;
+}
+
+.sq-turn > .floti-icon-button:disabled {
+  opacity: 0.35;
+}
+
+.sq-turn-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--floti-radius);
+  background: transparent;
+  color: var(--floti-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sq-turn-name > svg {
+  flex-shrink: 0;
+  color: var(--floti-fg-muted);
+}
+
+.sq-turn-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sq-turn-place {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--floti-fg-muted);
+}
+
+.sq-turn-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sq-one-goal {
+  margin: 0;
+  color: var(--floti-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+:root[data-touch] .sq .sq-count {
+  font-size: 13px;
+}
+
+.sq-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sq-part + .sq-part {
+  margin-top: 4px;
+}
+
+:root[data-touch] .sq-lane-head {
+  position: static;
+  min-height: var(--work-touch);
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+}
+
+:root[data-touch] .sq-lane-title {
+  display: block;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* An item, and the button of its menu beside it. */
+.sq-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sq-line > :is(.sq-item, .sq-epic) {
+  flex: 1;
+  min-width: 0;
+}
+
+.sq-line > .it-more-button {
+  margin-right: -8px;
+}
+
+:root[data-touch] .sq-item {
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+:root[data-touch] .sq-item-top {
+  height: auto;
+  gap: 8px;
+}
+
+:root[data-touch] .sq-item-title {
+  display: block;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.sq-item-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--floti-warn);
+}
+
+.sq-item-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+:root[data-touch] .sq-epic {
+  min-height: var(--work-touch);
+  justify-content: center;
+  padding: 10px 12px;
+}
+
+:root[data-touch] .sq-epic-top {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.sq-one-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-touch] .sq-stage.is-editing,
+:root[data-touch] .sq-empty.is-adding .sq-stage {
+  width: 100%;
+  box-sizing: border-box;
+  gap: 12px;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--floti-radius);
+}
+
+:root[data-touch] .sq-stage-new {
+  font-size: 15px;
+}
+
+:root[data-touch] .sq-input {
+  height: revert-layer;
+  font-size: 16px;
+}
+
+:root[data-touch] .sq-stage.is-editing .it-textarea {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:root[data-touch] .sq-stage-tools {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-touch] .sq-stage-tools .it-button {
+  height: revert-layer;
+  padding: 0 14px;
+}
+
+:root[data-touch] .sq-stage-tools .is-off {
+  display: none;
+}
+
+/* Save and Cancel go on a line of their own. */
+:root[data-touch] .sq-stage-tools > .it-grow {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .sq-delete {
+  color: var(--floti-danger);
+}
+
+:root[data-touch] .sq-trays {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+:root[data-touch] .sq-tray {
+  flex: none;
+  padding: 12px 14px 14px;
+}
+
+:root[data-touch] .sq-tray-head {
+  flex-wrap: wrap;
+}
+
+:root[data-touch] :is(.sq-tray-title, .sq-empty-text) {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+:root[data-touch] .sq-tray-count {
+  font-size: 13px;
+}
+
+:root[data-touch] .sq-tray-head > .it-hint {
+  flex: 1 0 100%;
+}
+
+:root[data-touch] .sq-conflicts {
+  gap: 0;
+  font-size: 14px;
+  line-height: 44px;
+}
+
+:root[data-touch] .sq-empty-text {
+  flex: 1 0 100%;
+}

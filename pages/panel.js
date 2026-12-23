@@ -8,12 +8,16 @@
  * pressed, and when another page of the plugin (a tab, or the background page
  * after a session's write) says the data changed. Tabs tell it what they show,
  * so the row for what is on screen is marked.
+ *
+ * On a phone it is a page: its rows say in words what tooltips say on the
+ * desktop, and a project is added on its portfolio's page.
  */
 
-import { ICONS, el, fill, itemRow, lineIcon, statusIcon, swatch, toast } from './shared/dom.js'
+import { ICONS, el, fill, itemRow, lineIcon, statusIcon, statusWord, swatch, toast } from './shared/dom.js'
 import { PORTFOLIO_KEY, defaultProject, exactIdFirst, openCount, suggestKey, timeLabel } from './shared/logic.js'
 import { lastProject, taskChoices, taskForm } from './shared/new-task.js'
 import { markSession } from './shared/sessions.js'
+import { isTouch } from './shared/touch.js'
 import { announceChange, listen, openItem, openPortfolio, openProject, openWorkflow, opens, post, rpc } from './shared/work.js'
 
 /**
@@ -168,10 +172,13 @@ function doingCard(item) {
         el('span', { class: 'work-ellip work-grow', text: item.title })
       ]),
       el('span', { class: 'dn-meta' }, [
+        statusWord(item.status),
         swatch(item.project.colour, 7),
         el('span', { text: item.project.name }),
-        session ? el('span', { text: '·' }) : null,
-        session ? markSession(el('span', { class: 'work-ellip dn-session', text: session.name }), session, activeAt) : null
+        session ? el('span', { class: 'dn-dot', text: '·' }) : null,
+        session
+          ? markSession(el('span', { class: 'work-ellip dn-session' }, [session.name, isTouch() ? el('span', { attrs: { 'data-session-state': true } }) : null]), session, activeAt)
+          : null
       ])
     ]
   )
@@ -182,9 +189,13 @@ function portfolioTree(portfolios) {
   const head = el('div', { class: 'cap-row later' }, [
     el('span', { class: 'work-cap', text: 'Portfolios' }),
     el('span', { class: 'work-grow' }),
-    el('button', { class: 'cap-add', title: 'New portfolio', attrs: { type: 'button', 'aria-label': 'New portfolio' }, on: { click: () => openNewPortfolio() } }, [
-      lineIcon(ICONS.plus, 12, 1.8)
-    ])
+    // The empty list below has the same button.
+    isTouch() && portfolios.length === 0
+      ? null
+      : el('button', { class: 'cap-add', title: 'New portfolio', attrs: { type: 'button', 'aria-label': 'New portfolio' }, on: { click: () => openNewPortfolio() } }, [
+          lineIcon(ICONS.plus, 12, 1.8),
+          isTouch() ? 'New portfolio' : null
+        ])
   ])
   if (portfolios.length === 0) {
     return [
@@ -224,19 +235,22 @@ function portfolioRows(portfolio, keyWidth) {
       [
         el('span', { class: 'work-tile', text: portfolio.key.slice(0, 4), attrs: { 'data-width': keyWidth } }),
         el('span', { class: 'work-ellip work-grow prow-name', text: portfolio.name }),
-        el('span', { class: 'count', title: plural(count, 'open task'), text: String(count) })
+        openTasks(count)
       ]
     ),
-    el(
-      'button',
-      {
-        class: 'prow-add',
-        title: `New project in ${portfolio.name}`,
-        attrs: { type: 'button', 'aria-label': `New project in ${portfolio.name}` },
-        on: { click: () => void openWorkflow(portfolio, 'new') }
-      },
-      [lineIcon(ICONS.plus, 12, 1.8)]
-    ),
+    // It shows over the count while the row is hovered, which a phone cannot do.
+    isTouch()
+      ? null
+      : el(
+          'button',
+          {
+            class: 'prow-add',
+            title: `New project in ${portfolio.name}`,
+            attrs: { type: 'button', 'aria-label': `New project in ${portfolio.name}` },
+            on: { click: () => void openWorkflow(portfolio, 'new') }
+          },
+          [lineIcon(ICONS.plus, 12, 1.8)]
+        ),
     el(
       'button',
       {
@@ -294,9 +308,14 @@ function projectRow(project) {
     [
       swatch(project.colour, 8),
       el('span', { class: 'work-ellip work-grow', text: project.name }),
-      el('span', { class: 'count', title: plural(project.counts.open, 'open task'), text: String(project.counts.open) })
+      openTasks(project.counts.open)
     ]
   )
+}
+
+/** @param {number} count */
+function openTasks(count) {
+  return el('span', { class: 'count', title: plural(count, 'open task'), text: isTouch() ? `${count} open` : String(count) })
 }
 
 /**
@@ -397,7 +416,7 @@ async function openTask() {
       toast('Add a portfolio first.')
       void openNewPortfolio()
     } else {
-      toast('Add a project first: + on a portfolio’s row makes one.')
+      toast(isTouch() ? 'Add a project first: a portfolio’s page makes one.' : 'Add a project first: + on a portfolio’s row makes one.')
     }
     return
   }
@@ -415,7 +434,7 @@ async function openTask() {
     portfolios,
     projectUid,
     choices,
-    hint: 'Ctrl Enter creates it. Acceptance criteria, links and dependencies go on it once it exists.',
+    hint: `${isTouch() ? '' : 'Ctrl Enter creates it. '}Acceptance criteria, links and dependencies go on it once it exists.`,
     onCreated: () => {
       closeForm()
       void refresh()
@@ -563,9 +582,12 @@ function openNewPortfolio() {
  */
 function showForm(title, meta, body, create) {
   const cancel = el('button', { class: 'floti-button', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => closeForm() } })
-  const close = el('button', { class: 'floti-icon-button', attrs: { type: 'button', 'aria-label': 'Close', title: 'Close' }, on: { click: () => closeForm() } }, [
-    lineIcon(ICONS.close, 13, 2)
-  ])
+  // A phone has the foot under the thumb: Cancel is enough.
+  const close = isTouch()
+    ? null
+    : el('button', { class: 'floti-icon-button', attrs: { type: 'button', 'aria-label': 'Close', title: 'Close' }, on: { click: () => closeForm() } }, [
+        lineIcon(ICONS.close, 13, 2)
+      ])
   fill(newSection, [
     el('div', { class: 'new-head' }, [el('span', { class: 'new-head-title', text: title }), meta, el('span', { class: 'work-grow' }), close]),
     el('div', { class: 'new-body' }, body),
@@ -596,7 +618,8 @@ function closeForm(refocus = true) {
   newSection.hidden = true
   newSection.replaceChildren()
   browse.hidden = false
-  if (refocus) find.focus()
+  // On a phone the focus would bring the keyboard up over the list.
+  if (refocus && !isTouch()) find.focus()
 }
 
 newSection.addEventListener('keydown', onFormKey)

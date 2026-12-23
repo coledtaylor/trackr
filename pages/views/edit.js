@@ -13,10 +13,11 @@
  * text, the focus and the caret survive.
  */
 
-import { TRASH, confirmDanger } from '../shared/dialog.js'
-import { ICONS, el, lineIcon, priorityGlyph, selectFace, statusIcon, swatch, toast } from '../shared/dom.js'
+import { TRASH, confirmDanger, openSheet } from '../shared/dialog.js'
+import { ICONS, el, lineIcon, priorityGlyph, projectMark, selectFace, statusIcon, statusWord, toast } from '../shared/dom.js'
 import { LINK_KINDS, age, fileOpener, linkText, openableAddress, platformOf, priorityMark, timeLabel } from '../shared/logic.js'
 import { markdownBlocks, markdownInline } from '../shared/markdown.js'
+import { isTouch } from '../shared/touch.js'
 import { announceChange, opens, rpc } from '../shared/work.js'
 
 /** Who the person is in the log. */
@@ -232,19 +233,71 @@ function deleteLines(item) {
 // Small pieces
 
 /**
- * A 24px icon button.
+ * A 24px icon button. With `word`, a phone draws that word in its place: its
+ * tooltip is not there to say what the icon means.
  *
  * @param {string} label
  * @param {string} icon path data
  * @param {(event: MouseEvent) => void} onClick
  * @param {string} [extraClass]
+ * @param {string | null} [word]
  */
-export function iconButton(label, icon, onClick, extraClass = '') {
+export function iconButton(label, icon, onClick, extraClass = '', word = null) {
+  if (word !== null && isTouch()) {
+    return el('button', { class: `floti-button it-button it-word ${extraClass}`.trim(), text: word, attrs: { type: 'button', 'aria-label': label, 'data-variant': 'ghost' }, on: { click: onClick } })
+  }
   return el(
     'button',
     { class: `floti-icon-button it-icon-button ${extraClass}`.trim(), title: label, attrs: { type: 'button', 'aria-label': label }, on: { click: onClick } },
     [lineIcon(icon, 13, 1.8)]
   )
+}
+
+/**
+ * What can be done to a row. `touchOnly` is what a desktop does another way:
+ * by pressing the row's text, or by dragging it.
+ *
+ * @typedef {{ label: string, icon: string, run: () => unknown, danger?: boolean, touchOnly?: boolean, refused?: string | null }} RowAction
+ */
+
+/**
+ * The buttons at the end of a row: an icon each, or on a phone one button that
+ * opens a sheet with all of them in words.
+ *
+ * @param {string} title the row's thing, over the sheet
+ * @param {RowAction[]} actions
+ * @param {{ extraClass?: string, detail?: (string | null)[] }} [options] `detail` is what the row's tooltip says, for the sheet
+ * @returns {HTMLButtonElement[]}
+ */
+export function rowActions(title, actions, options = {}) {
+  if (!isTouch()) {
+    return actions.filter((action) => !action.touchOnly).map((action) => iconButton(action.label, action.icon, () => void action.run(), options.extraClass))
+  }
+  return [
+    moreButton(title, () => [{ rows: actions.map((action) => ({ label: action.label, mark: lineIcon(action.icon, 18, 1.8), danger: action.danger, refused: action.refused, run: action.run })) }], options.detail)
+  ]
+}
+
+/**
+ * The button that opens a row's or a page's sheet on a phone.
+ *
+ * @param {string} title
+ * @param {() => import('../shared/dialog.js').SheetGroup[]} groups
+ * @param {(string | null)[]} [detail]
+ */
+export function moreButton(title, groups, detail) {
+  return iconButton(`More for ${title}`, ICONS.more, () => openSheet({ title, detail, groups: groups() }), 'it-more-button')
+}
+
+/**
+ * Takes something away that cannot be put back as it was. A desktop does it at
+ * once: its button shows only on the row under the pointer. A phone asks
+ * first, since a thumb lands on the wrong row.
+ *
+ * @param {{ title: string, text: string, run: () => unknown }} options
+ */
+export async function takeAway({ title, text, run }) {
+  if (!isTouch() || (await confirmDanger({ title, lines: [text], confirm: 'Remove', run: async () => undefined }))) await run()
 }
 
 /**
@@ -427,22 +480,90 @@ export function chip(children, options = {}) {
     : el('span', props, children)
 }
 
-/** @param {ItemOverview} data */
-export function statusChip(data) {
+/**
+ * The status in the header. On a phone pressing it changes it: the properties
+ * card is a long way down.
+ *
+ * @param {ItemOverview} data
+ * @param {Editing} editing
+ */
+export function statusChip(data, editing) {
   const status = data.item.status
-  return chip([statusIcon(status, 13), status.name], { title: 'Status' })
+  const face = [statusIcon(status, 13), status.name]
+  if (!isTouch()) return chip(face, { title: 'Status' })
+  return pickChip('Status', face, () =>
+    data.portfolio.statuses.map((option) => ({
+      label: option.name,
+      mark: statusIcon(option, 18),
+      current: option.uid === status.uid,
+      run: () => (option.uid === status.uid ? undefined : editing.edit({ status: option.uid }))
+    }))
+  )
 }
 
-/** @param {ItemOverview} data */
-export function priorityChip(data) {
+/**
+ * The priority in the header, changed there on a phone.
+ *
+ * @param {ItemOverview} data
+ * @param {Editing} editing
+ */
+export function priorityChip(data, editing) {
   const priorities = data.portfolio.priorities
-  const rank = priorities.find((priority) => priority.uid === data.item.priority.uid)?.rank ?? priorities.length
-  return chip([priorityGlyph(priorityMark(rank, priorities.length), data.item.priority.name), data.item.priority.name], { title: 'Priority' })
+  const { priority } = data.item
+  const glyph = (/** @type {number} */ uid, /** @type {string} */ name) => {
+    const rank = priorities.find((option) => option.uid === uid)?.rank ?? priorities.length
+    return priorityGlyph(priorityMark(rank, priorities.length), name)
+  }
+  const face = [glyph(priority.uid, priority.name), priority.name]
+  if (!isTouch()) return chip(face, { title: 'Priority' })
+  return pickChip('Priority', face, () =>
+    priorities.map((option) => ({
+      label: option.name,
+      mark: glyph(option.uid, option.name),
+      current: option.uid === priority.uid,
+      run: () => (option.uid === priority.uid ? undefined : editing.edit({ priority: option.uid }))
+    }))
+  )
+}
+
+/**
+ * A chip that opens the values it can take in a sheet.
+ *
+ * @param {string} label
+ * @param {(Node | string)[]} face
+ * @param {() => import('../shared/dialog.js').SheetRow[]} rows
+ */
+function pickChip(label, face, rows) {
+  return el('button', { class: 'it-chip it-chip-pick', attrs: { type: 'button', 'aria-haspopup': 'dialog' }, on: { click: () => openSheet({ title: label, groups: [{ rows: rows() }] }) } }, [
+    ...face,
+    lineIcon(ICONS.chevronDown, 11, 2)
+  ])
+}
+
+/**
+ * What the header has beside the title: Copy ID. On a phone a menu of what
+ * is done to the item as a whole.
+ *
+ * @param {Editing} editing
+ * @param {Item} item
+ */
+export function headAction(editing, item) {
+  const copy = () => void editing.copy(item.id, item.id)
+  if (!isTouch()) return button('Copy ID', ICONS.copy, copy)
+  return moreButton(item.id, () => [
+    {
+      rows: [
+        { label: 'Rename', mark: lineIcon(ICONS.pencil, 18, 1.8), run: () => editing.start('title') },
+        { label: 'Copy ID', mark: lineIcon(ICONS.copy, 18, 1.8), run: copy },
+        { label: `Delete ${item.id}`, mark: lineIcon(TRASH, 18, 1.8), danger: true, run: () => editing.remove(item) }
+      ]
+    }
+  ])
 }
 
 /**
  * The foot of the column: "Created Sep 28 by saved views s3 · updated 2h
- * ago", and Delete.
+ * ago", and Delete, which a phone has in the header's menu.
  *
  * @param {Editing} editing
  * @param {Item} item
@@ -452,11 +573,13 @@ export function stamp(editing, item) {
   const created = `Created ${timeLabel(item.createdAt)}${item.createdBy ? ` by ${item.createdBy}` : ''}`
   return el('div', { class: 'it-foot' }, [
     el('p', { class: 'it-stamp', text: `${created} · updated ${ago === 'now' ? 'just now' : `${ago} ago`}` }),
-    el(
-      'button',
-      { class: 'floti-button it-delete', title: `Delete ${item.id}`, attrs: { type: 'button', 'data-variant': 'danger' }, on: { click: () => void editing.remove(item) } },
-      [lineIcon(TRASH, 12, 1.8), 'Delete']
-    )
+    isTouch()
+      ? null
+      : el(
+          'button',
+          { class: 'floti-button it-delete', title: `Delete ${item.id}`, attrs: { type: 'button', 'data-variant': 'danger' }, on: { click: () => void editing.remove(item) } },
+          [lineIcon(TRASH, 12, 1.8), 'Delete']
+        )
   ])
 }
 
@@ -464,17 +587,20 @@ export function stamp(editing, item) {
 // Editors
 
 /**
- * Save and Cancel, with the keys that do the same.
+ * Save and Cancel, with the keys that do the same. A phone has only the
+ * buttons and what `note` says.
  *
  * @param {() => void} onSave
  * @param {() => void} onCancel
- * @param {string} hint
+ * @param {string} keys
+ * @param {string} [note] said before the keys
  */
-export function editorActions(onSave, onCancel, hint) {
+export function editorActions(onSave, onCancel, keys, note = '') {
+  const hint = isTouch() ? note : [note, keys].filter(Boolean).join(' ')
   return el('div', { class: 'it-editor-actions' }, [
     button('Save', null, onSave, 'primary'),
     button('Cancel', null, onCancel, 'ghost'),
-    el('span', { class: 'it-hint', text: hint })
+    hint === '' ? null : el('span', { class: 'it-hint', text: hint })
   ])
 }
 
@@ -516,7 +642,7 @@ export function lineField(editing, key, options) {
   return editing.field(key, () => {
     const input = el('input', {
       class: options.className ?? 'floti-input it-input',
-      attrs: { type: 'text', 'aria-label': options.label, placeholder: options.placeholder ?? '', autocomplete: 'off', spellcheck: 'false' }
+      attrs: { type: 'text', 'aria-label': options.label, placeholder: options.placeholder ?? '', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done' }
     })
     input.value = options.value ?? ''
     input.addEventListener('keydown', (event) => {
@@ -535,32 +661,34 @@ export function lineField(editing, key, options) {
 
 /**
  * The title, renamed in place: pressing it opens a field the same size.
- * Enter saves, Escape cancels; leaving it unchanged closes it.
+ * Enter saves, Escape cancels; leaving it unchanged closes it. On a phone the
+ * header's menu opens the field, and Save and Cancel stand under it.
  *
  * @param {Editing} editing
  * @param {Item} item
  */
 export function titleBlock(editing, item) {
   if (!editing.isOpen('title')) {
+    if (isTouch()) return el('h1', { class: 'it-title' }, [el('span', { class: 'it-title-text', text: item.title })])
     return el('h1', { class: 'it-title' }, [
       el('button', { class: 'it-title-text', text: item.title, title: 'Rename', attrs: { type: 'button' }, on: { click: () => editing.start('title') } })
     ])
   }
-  const area = editing.field('title', () => {
-    const node = el('textarea', { class: 'it-title-input', attrs: { 'aria-label': 'Title', rows: 1, maxlength: 300, spellcheck: 'true' } })
-    node.value = item.title
-    const save = async () => {
-      const title = node.value.replace(/\s+/g, ' ').trim()
-      if (title === '') {
-        toast('A title cannot be empty.')
-        return
-      }
-      if (title === item.title) {
-        editing.close('title')
-        return
-      }
-      if (await editing.edit({ title })) editing.close('title')
+  const save = async () => {
+    const title = editing.field('title', () => el('textarea')).value.replace(/\s+/g, ' ').trim()
+    if (title === '') {
+      toast('A title cannot be empty.')
+      return
     }
+    if (title === item.title) {
+      editing.close('title')
+      return
+    }
+    if (await editing.edit({ title })) editing.close('title')
+  }
+  const area = editing.field('title', () => {
+    const node = el('textarea', { class: 'it-title-input', attrs: { 'aria-label': 'Title', rows: 1, maxlength: 300, spellcheck: 'true', enterkeyhint: 'done' } })
+    node.value = item.title
     node.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.isComposing) {
         event.preventDefault()
@@ -575,7 +703,10 @@ export function titleBlock(editing, item) {
     })
     return node
   })
-  return el('div', { class: 'it-title-edit' }, [area, el('span', { class: 'it-hint', text: 'Enter saves · Esc cancels' })])
+  return el('div', { class: 'it-title-edit' }, [
+    area,
+    isTouch() ? editorActions(() => void save(), () => editing.close('title'), '') : el('span', { class: 'it-hint', text: 'Enter saves · Esc cancels' })
+  ])
 }
 
 /**
@@ -588,7 +719,8 @@ export function descriptionSection(editing, item) {
   const editingNow = editing.isOpen('description')
   const head = sectionHead('Description', [
     el('span', { class: 'it-grow' }),
-    editingNow ? null : iconButton('Edit the description', ICONS.pencil, () => editing.start('description'))
+    // A phone's empty one says "Add a description" under it: once is enough.
+    editingNow || (isTouch() && item.description.trim() === '') ? null : iconButton('Edit the description', ICONS.pencil, () => editing.start('description'), '', 'Edit')
   ])
   if (editingNow) {
     const save = async () => {
@@ -635,7 +767,8 @@ export function propertySelect(label, options, value, onChange) {
 /**
  * The card of fields edited by picking: status, priority, project, for a
  * task its epic, for an epic its initiative, and for either the stage of
- * the sequence it is in.
+ * the sequence it is in. A phone has the status and the priority in the
+ * header alone.
  *
  * @param {Editing} editing
  * @param {ItemOverview} data
@@ -644,7 +777,7 @@ export function propertiesCard(editing, data) {
   const { item, portfolio, projects } = data
   const isTask = item.kind === 'task'
   /** @type {[string, Node][]} */
-  const rows = [
+  const inHeader = [
     [
       'Status',
       propertySelect(
@@ -662,7 +795,11 @@ export function propertiesCard(editing, data) {
         String(item.priority.uid),
         (value) => void editing.edit({ priority: Number(value) })
       )
-    ],
+    ]
+  ]
+  /** @type {[string, Node][]} */
+  const rows = [
+    ...(isTouch() ? [] : inHeader),
     [
       isTask ? 'Project' : 'Home',
       propertySelect(
@@ -767,8 +904,19 @@ function linkRow(editing, link, text) {
         ])
       ]
     ),
-    address === null ? null : iconButton('Copy the address', ICONS.copy, copy, 'it-remove'),
-    iconButton('Remove this link', ICONS.close, () => void editing.edit({ links: { remove: [link.uid] } }), 'it-remove')
+    ...rowActions(
+      text.text,
+      [
+        ...(address === null ? [] : [{ label: 'Copy the address', icon: ICONS.copy, run: copy }]),
+        {
+          label: 'Remove this link',
+          icon: ICONS.close,
+          danger: true,
+          run: () => takeAway({ title: 'Remove this link', text: link.value, run: () => editing.edit({ links: { remove: [link.uid] } }) })
+        }
+      ],
+      { extraClass: 'it-remove' }
+    )
   ])
 }
 
@@ -836,7 +984,7 @@ function linkForm(editing) {
 /**
  * A row for another item: its status, ID and title, and its project's colour
  * when it is not this item's (the name is in the tooltip: the column is too
- * narrow for both). `on` says what pressing it does: opening it, or picking it.
+ * narrow for both, but for a phone's, which is the page's width). `on` says what pressing it does: opening it, or picking it.
  *
  * @param {ItemSummary} other
  * @param {number} project this item's project
@@ -846,9 +994,10 @@ export function otherItem(other, project, on) {
   return el('button', { class: 'it-other', title: `${other.id} ${other.title} · ${other.status.name} · ${other.project.name}`, attrs: { type: 'button' }, on }, [
     statusIcon(other.status, 13),
     el('span', { class: 'it-mono it-other-id', text: other.id }),
+    statusWord(other.status),
     el('span', { class: 'work-ellip it-other-title', text: other.title }),
     other.project.uid === project
       ? null
-      : el('span', { class: 'it-other-project', title: other.project.name }, [swatch(other.project.colour, 7)])
+      : el('span', { class: 'it-other-project', title: other.project.name }, projectMark(other.project))
   ])
 }

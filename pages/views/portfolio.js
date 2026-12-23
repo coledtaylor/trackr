@@ -3,14 +3,15 @@
  * A portfolio: a card per project, four stat cards, its initiatives with
  * where their sequences stand, the epics counted across projects, the tasks
  * in progress and waiting on another task, and its references. The v2 board's portfolio page. Its header opens the workflow
- * and a new task.
+ * and a new task, which a phone has at its foot.
  *
  * Drawing again keeps a reference being added or changed, with its focus.
  */
 
-import { ICONS, colourVar, el, lineIcon, redraw, segments, sessionChip, statusIcon, svg, swatch, tile, tint } from '../shared/dom.js'
+import { ICONS, colourVar, el, lineIcon, pageFoot, redraw, segments, sessionChip, statusIcon, svg, swatch, tile, tint } from '../shared/dom.js'
 import { age, trend } from '../shared/logic.js'
 import { openTaskDialog } from '../shared/new-task.js'
+import { isTouch } from '../shared/touch.js'
 import { openItem, openProject, openWorkflow, opens, rpc } from '../shared/work.js'
 import { createEditing } from './edit.js'
 import { referencesCard } from './references.js'
@@ -48,7 +49,7 @@ export function createPortfolioView(root, uid, host) {
     if (overview === null) return
     const shown = overview
     root.className = 'view-portfolio'
-    redraw(root, () => [head(shown), body(shown, editing)])
+    redraw(root, () => [head(shown), body(shown, editing), isTouch() && shown.portfolio.projects.length > 0 ? pageFoot(newTaskButton(shown.portfolio, 'New task')) : null])
   }
 
   return {
@@ -86,16 +87,7 @@ function head(overview) {
           lineIcon(ICONS.sliders, 13, 1.7),
           'Workflow'
         ]),
-        el(
-          'button',
-          {
-            class: 'floti-button pf-action',
-            attrs: { type: 'button', 'data-variant': 'primary', disabled: portfolio.projects.length === 0 },
-            title: portfolio.projects.length === 0 ? 'Add a project first' : 'New task',
-            on: { click: () => void openTaskDialog(portfolio.uid, null) }
-          },
-          [lineIcon(ICONS.plus, 13, 1.8), 'New']
-        )
+        isTouch() ? null : newTaskButton(portfolio, 'New')
       ])
     ]),
     portfolio.projects.length === 0
@@ -108,6 +100,23 @@ function head(overview) {
         ])
       : el('div', { class: 'pf-cards' }, [...portfolio.projects.map(projectCard), addProjectCard(portfolio)])
   ])
+}
+
+/**
+ * @param {PortfolioOverview['portfolio']} portfolio
+ * @param {string} words
+ */
+function newTaskButton(portfolio, words) {
+  return el(
+    'button',
+    {
+      class: 'floti-button pf-action',
+      attrs: { type: 'button', 'data-variant': 'primary', disabled: portfolio.projects.length === 0 },
+      title: portfolio.projects.length === 0 ? 'Add a project first' : 'New task',
+      on: { click: () => void openTaskDialog(portfolio.uid, null) }
+    },
+    [lineIcon(ICONS.plus, 13, 1.8), words]
+  )
 }
 
 /**
