@@ -16,6 +16,7 @@
     "main": {
       "title": "Trackr",
       "entry": "pages/panel.html",
+      "mobile": true,
       "actions": [
         {
           "id": "new",
@@ -33,7 +34,8 @@
   "tabs": {
     "view": {
       "title": "Trackr",
-      "entry": "pages/view.html"
+      "entry": "pages/view.html",
+      "mobile": true
     }
   },
   "service": {
