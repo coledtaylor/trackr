@@ -1249,8 +1249,9 @@ export class WorkStore {
    * Items matching a filter, next up first.
    *
    * @param {{ portfolio?: Ref, project?: Ref, epic?: Ref, initiative?: Ref, kind?: ItemKind, status?: Ref | Ref[],
-   *   groups?: StatusGroup[], open?: boolean, ready?: boolean, text?: string, limit?: number, offset?: number }} [filter]
-   *   `initiative` is its epics and their tasks
+   *   groups?: StatusGroup[], open?: boolean, ready?: boolean, blocked?: boolean, text?: string, limit?: number, offset?: number }} [filter]
+   *   `initiative` is its epics and their tasks; `blocked: false` leaves out items in a status drawn with the
+   *   blocked icon, which says what the status means whatever a portfolio names it
    * @returns {{ items: ItemSummary[], total: number }} the page asked for, and how many match in all
    */
   findItems(filter = {}) {
@@ -1304,6 +1305,7 @@ export class WorkStore {
       params.push(...groups)
     }
     if (filter.ready === true) where.push(`s.grp IN ('not-started', 'active') AND ${READY}`)
+    if (filter.blocked === false) where.push(`s.icon <> 'blocked'`)
     if (filter.text !== undefined && filter.text !== '') {
       if (typeof filter.text !== 'string') throw invalid('text must be a string.')
       const text = filter.text.trim()

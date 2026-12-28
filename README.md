@@ -143,7 +143,8 @@ Reference  owner (a portfolio, project or item),
 ## In Floti
 
 The rail icon opens the **Trackr** panel. Its badge is the number of tasks in an
-active status, across every portfolio.
+active status, across every portfolio, leaving out blocked ones: those in a
+status with the Blocked icon, whatever its name.
 
 A portfolio, its workflow, a project or an item opens as a page in one Trackr
 tab, with its own strip of pages, so they do not crowd the sessions' tabs.
@@ -155,7 +156,7 @@ so does typing into it or changing anything on it. The page a link is followed
 from stays, so a board is not replaced by the task clicked on it. A new task or
 project, and a project's settings, open to stay.
 
-- **Doing now** lists those tasks, with the session on each, dimmed once that
+- **Doing now** lists the tasks the badge counts, with the session on each, dimmed once that
   session is no longer running.
 - **Portfolios** lists each portfolio with its open initiatives and its
   projects with their open task counts. The chevron folds a portfolio; the fold is remembered. **+** beside

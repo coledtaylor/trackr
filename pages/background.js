@@ -54,11 +54,11 @@ for (const name of TOOLS) {
 
 let badgeSeq = 0
 
-/** The badge is the number of tasks in an active status, across every portfolio. */
+/** The badge is the number of tasks the panel lists under Doing now: active and not blocked, across every portfolio. */
 async function updateBadge() {
   const seq = ++badgeSeq
   try {
-    const { total } = /** @type {{ total: number }} */ (await rpc('findItems', { groups: ['active'], kind: 'task', limit: 1 }))
+    const { total } = /** @type {{ total: number }} */ (await rpc('findItems', { groups: ['active'], blocked: false, kind: 'task', limit: 1 }))
     if (seq === badgeSeq) await host.badge.set(total)
   } catch (error) {
     console.error('trackr: could not count the tasks in progress', error)
