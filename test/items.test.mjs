@@ -341,6 +341,19 @@ describe('find', () => {
     assert.deepEqual(page.items.map((i) => i.id), ['TC-3', 'TC-6'])
   })
 
+  test('blocked: false leaves out statuses with the blocked icon, whatever their name, from the page and the total', () => {
+    const store = tidecast()
+    const blocked = store.getPortfolio('TC').statuses.find((status) => status.name === 'Blocked')
+    assert.ok(blocked)
+    store.updateStatus(blocked.uid, { name: 'On hold' })
+    store.createItem({ project: 'Desktop', title: 'Moving', status: 'In progress' })
+    store.createItem({ project: 'Desktop', title: 'Stuck', status: 'On hold' })
+    const { items, total } = store.findItems({ groups: ['active'], blocked: false, kind: 'task', limit: 1 })
+    assert.deepEqual(items.map((i) => i.title), ['Moving'])
+    assert.equal(total, 1)
+    assert.equal(store.findItems({ groups: ['active'] }).total, 2)
+  })
+
   test('text with LIKE wildcards in it is matched as written', () => {
     const store = tidecast()
     store.createItem({ project: 'Desktop', title: '100% done_ish' })

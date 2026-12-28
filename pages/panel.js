@@ -1,7 +1,7 @@
 /// <reference types="@floti-dev/plugin-sdk/global" />
 /**
- * The sidebar panel: what is in progress across every portfolio, the
- * portfolios with their projects, find by title or ID, and the forms for a new
+ * The sidebar panel: what is in progress and not blocked across every
+ * portfolio, the portfolios with their projects, find by title or ID, and the forms for a new
  * task and a new portfolio.
  *
  * It reads again when it comes on screen, when the header's Refresh is
@@ -66,7 +66,7 @@ async function refresh() {
   try {
     const [portfolios, doing] = await Promise.all([
       rpc('listPortfolios'),
-      rpc('findItems', { groups: ['active'], kind: 'task', limit: DOING_LIMIT })
+      rpc('findItems', { groups: ['active'], blocked: false, kind: 'task', limit: DOING_LIMIT })
     ])
     if (seq !== loadSeq) return
     state.portfolios = /** @type {PortfolioSummary[]} */ (portfolios)

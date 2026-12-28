@@ -249,6 +249,15 @@ describe('the background module at apiVersion 2', () => {
     assert.match(/** @type {string} */ (found), /TC-1 In progress/)
   })
 
+  test('a blocked task is not counted in the badge', async () => {
+    let before = host.badges.length
+    await call('update', { items: [{ id: 'TC-1', status: 'Blocked' }] })
+    await host.badgeBecomes(0, before)
+    before = host.badges.length
+    await call('update', { items: [{ id: 'TC-1', status: 'In progress' }] })
+    await host.badgeBecomes(1, before)
+  })
+
   test('update answers through the service and the badge follows', async () => {
     const before = host.badges.length
     const text = await call('update', { items: [{ id: 'TC-1', status: 'Done' }] })
