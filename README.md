@@ -156,8 +156,9 @@ so does typing into it or changing anything on it. The page a link is followed
 from stays, so a board is not replaced by the task clicked on it. A new task or
 project, and a project's settings, open to stay.
 
-- **Doing now** lists the tasks the badge counts, with the session on each, dimmed once that
-  session is no longer running.
+- **In Flight** lists the tasks the badge counts, with the session on each, dimmed once that
+  session is no longer running. Its heading folds the list and keeps the count; the fold is
+  remembered.
 - **Portfolios** lists each portfolio with its open initiatives and its
   projects with their open task counts. The chevron folds a portfolio; the fold is remembered. **+** beside
   the heading makes a new portfolio: a name, a key (suggested from the name)
