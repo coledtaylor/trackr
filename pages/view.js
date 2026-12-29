@@ -44,6 +44,9 @@ const GONE = { portfolio: 'This portfolio no longer exists.', workflow: 'This po
 /** @type {View | null} */
 const view = Number.isInteger(uid) && uid > 0 && Object.hasOwn(CREATE, kind) ? CREATE[kind](root, uid, host) : null
 
+/** When the tab last came on screen. */
+let shownAt = Date.now()
+
 let loadSeq = 0
 
 async function load() {
@@ -70,16 +73,18 @@ async function load() {
 }
 
 function announce() {
-  post({ type: 'view', tab, kind, uid, portfolio: place.portfolio, project: place.project, visible: floti.visible, at: Date.now() })
+  post({ type: 'view', tab, kind, uid, portfolio: place.portfolio, project: place.project, visible: floti.visible, at: shownAt })
 }
 
 listen((message) => {
   if (message.type === 'changed') void load()
-  else if (message.type === 'who') announce()
+  // Only a tab on screen is marked, so the others have nothing to answer.
+  else if (message.type === 'who' && floti.visible) announce()
   else if (message.type === 'focus') view?.focus?.()
 })
 
 floti.on('visibility', (visible) => {
+  if (visible) shownAt = Date.now()
   announce()
   if (visible) void load()
 })
@@ -90,7 +95,7 @@ floti.on('visibility', (visible) => {
 document.addEventListener('input', keepTab, { capture: true, once: true })
 
 window.addEventListener('pagehide', () => {
-  post({ type: 'view', tab, kind, uid, visible: false, at: Date.now() })
+  post({ type: 'view', tab, kind, uid, visible: false, at: shownAt })
 })
 
 void load()
