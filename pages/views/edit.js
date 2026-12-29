@@ -18,7 +18,7 @@ import { ICONS, el, lineIcon, priorityGlyph, projectMark, selectFace, statusIcon
 import { LINK_KINDS, age, fileOpener, linkText, openableAddress, platformOf, priorityMark, timeLabel } from '../shared/logic.js'
 import { markdownBlocks, markdownInline } from '../shared/markdown.js'
 import { isTouch } from '../shared/touch.js'
-import { announceChange, opens, rpc, unlinkItem } from '../shared/work.js'
+import { announceChange, opens, rpc, unlinkItems } from '../shared/work.js'
 
 /** Who the person is in the log. */
 export const YOU = 'You'
@@ -166,7 +166,7 @@ export function createEditing(uid, host, redraw) {
       })
       if (!ran) return
       host.deleted?.(item)
-      void unlinkItem(item.uid)
+      void unlinkItems([item.uid])
       announceChange()
       host.reload()
     },

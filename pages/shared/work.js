@@ -236,16 +236,19 @@ export function itemParams(uid) {
 }
 
 /**
- * Takes a deleted item's link out of the sessions that have one. A Floti
- * without links has none.
+ * Takes the links to deleted items out of the sessions that have them, one
+ * after another. It never rejects: the items are gone, whatever becomes of
+ * their links. A Floti without links has none.
  *
- * @param {number} uid
+ * @param {number[]} uids
  */
-export async function unlinkItem(uid) {
-  try {
-    await floti.links?.remove('view', itemParams(uid))
-  } catch (error) {
-    console.error('trackr: could not take away the links to a deleted item', error)
+export async function unlinkItems(uids) {
+  for (const uid of uids) {
+    try {
+      await floti.links?.remove('view', itemParams(uid))
+    } catch (error) {
+      console.error('trackr: could not take away the links to a deleted item', error)
+    }
   }
 }
 

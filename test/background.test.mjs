@@ -136,6 +136,9 @@ function standInLinks() {
   const kept = {
     /** Whether this Floti has links. */
     on: false,
+    /** The uid of an item whose links cannot be taken away. */
+    /** @type {number | null} */
+    failing: null,
     links: Object.freeze({
       /**
        * @param {string} tab
@@ -151,6 +154,7 @@ function standInLinks() {
        * @param {Record<string, unknown>} params
        */
       remove: async (tab, params) => {
+        if (params.uid === kept.failing) throw new Error('Floti could not write the links')
         for (const [session, pages] of sessions) sessions.set(session, pages.filter((page) => !at(tab, params)(page)))
         events.emit('links')
       }
@@ -425,16 +429,24 @@ describe('the background module at apiVersion 2', () => {
     assert.deepEqual(links.of('gone'), [])
   })
 
-  test('deleting an item in a page takes its links away, and is no error without links', async () => {
+  test('deleting items in a page takes their links away, and is no error without links or when one fails', async (t) => {
     const links = host.sessionLinks
-    /** @type {{ unlinkItem(uid: number): Promise<void> }} */
+    /** @type {{ unlinkItems(uids: number[]): Promise<void> }} */
     const work = await import(pathToFileURL(join(import.meta.dirname, '..', 'pages', 'shared', 'work.js')).href)
     links.on = false
-    await work.unlinkItem(5)
+    await work.unlinkItems([5])
     assert.equal(links.of('planner').length, 3)
     links.on = true
-    await work.unlinkItem(5)
+    await work.unlinkItems([5])
     assert.deepEqual(links.of('planner').map((page) => page.text), ['TC-4', 'TC-6'])
+
+    // A deleted portfolio's: one that cannot be taken away does not keep the rest.
+    const logged = t.mock.method(console, 'error', () => {})
+    links.failing = 4
+    await work.unlinkItems([4, 6])
+    links.failing = null
+    assert.deepEqual(links.of('planner').map((page) => page.text), ['TC-4'])
+    assert.equal(logged.mock.callCount(), 1)
   })
 
   test('reaches the service only through floti.fetch', () => {

@@ -427,15 +427,17 @@ export class WorkStore {
    * no way here.
    *
    * @param {Ref} ref
+   * @returns {number[]} the uids of the items that went with it
    */
   deletePortfolio(ref) {
-    this.transaction(() => {
+    return this.transaction(() => {
       const row = this.portfolioRow(ref)
       // Items reference projects, statuses and priorities without a cascade,
       // so they go first; their criteria, links, log and dependencies follow
       // them.
-      this.run('DELETE FROM items WHERE portfolio_id = ?', row.id)
+      const items = this.rows('DELETE FROM items WHERE portfolio_id = ? RETURNING id', row.id)
       this.run('DELETE FROM portfolios WHERE id = ?', row.id)
+      return items.map((item) => Number(item.id))
     })
   }
 
