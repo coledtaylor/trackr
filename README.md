@@ -43,9 +43,9 @@ for that run. It reaches nothing else.
 2. Its workflow opens. Add a project for each codebase, with the folder it
    lives in, so a session started there lands in it. Change the statuses and
    priorities here if the defaults do not fit.
-3. Allow the tools in `~/.claude/settings.json` (see
+3. Allow `create` and `update` in `~/.claude/settings.json` (see
    [Tools for sessions](#tools-for-sessions)), so sessions do not ask before
-   each call.
+   each write.
 4. Make initiatives, epics and tasks from the panel's **+**, a portfolio's
    **New**, or by asking a session to plan the work; the session's `create`
    puts a whole plan in one call, with the sequence it is done in.
@@ -73,6 +73,7 @@ service/overview.mjs what the portfolio and project pages show: stats, epics per
 service/plan.mjs     a sequence worked out: its stages, how far along each is, what is in none, what is out of order
 service/changes.mjs  how a change reads in the log, for sessions and the pages alike
 pages/background.js  the background module: relays each session tool call to the service; keeps the rail badge
+                     and the links in sessions
 pages/panel.*        the sidebar panel
 pages/view.*         the tab: loads the view for a portfolio, its workflow, a project or an item
 pages/views/         one module per view
@@ -292,12 +293,19 @@ update  several items in one call: fields, a stage, a whole sequence; says what 
         out of order
 ```
 
-`find` and `get` only read. Replies are plain text, written to be cheap for an
-agent to read. `pages/background.js` registers the handlers and hands each call
-to the service (`POST /tool`), where `service/tools.mjs` does the work next to
-the database. Every agent write is logged with the session's name; setting an
-item to an active status records the session on it, and a second session is
-told who had it. There is no delete tool: agents set an item to Cancelled.
+`find` and `get` only read, and are marked `readOnly` in the manifest. Replies
+are plain text, written to be cheap for an agent to read. `pages/background.js`
+registers the handlers and hands each call to the service (`POST /tool`), where
+`service/tools.mjs` does the work next to the database. Every agent write is
+logged with the session's name; setting an item to an active status records the
+session on it, and a second session is told who had it. There is no delete tool:
+agents set an item to Cancelled.
+
+A `create` or `update` leaves a link to the item beside the session's chat,
+with its status, and the item's ID in the chat opens it. A call on many items
+links the initiative or epic they are in, or else each, five at most; reading
+leaves none. The links follow an item whoever changes it. A Floti without
+links for plugins shows none.
 
 Sequences are written by agents as much as by people. `create` makes an
 initiative (kind `initiative`), puts an epic in one with `initiative`, and
@@ -331,16 +339,15 @@ tool, the doc's connector, Read or WebFetch. Content is never inlined, so a
 reference costs one line.
 
 The tools load into every session Floti starts, whatever its folder; a project
-needs nothing. Claude Code still asks before each call unless it is allowed.
-The plugin sits above the projects, so the rule goes in the user settings,
-`~/.claude/settings.json`, where it covers every session:
+needs nothing. Claude Code runs `find` and `get` without asking, and asks
+before each `create` and `update` unless it is allowed. The plugin sits above
+the projects, so the rule goes in the user settings, `~/.claude/settings.json`,
+where it covers every session:
 
 ```json
 {
   "permissions": {
     "allow": [
-      "mcp__floti-plugin-trackr__find",
-      "mcp__floti-plugin-trackr__get",
       "mcp__floti-plugin-trackr__create",
       "mcp__floti-plugin-trackr__update"
     ]
@@ -363,9 +370,9 @@ database are the same as at version 1.
 
 ## What Floti does not give a plugin yet
 
-A folder cannot be picked, a tab cannot close itself, read-only tools still
-ask, and the theme has no categorical colours. What the plugin does instead is
-described above, next to each feature.
+A folder cannot be picked, a tab cannot close itself, and the theme has no
+categorical colours. What the plugin does instead is described above, next to
+each feature.
 
 ## Where the data lives
 

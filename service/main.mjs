@@ -13,8 +13,9 @@ import { WorkStore } from './store.mjs'
  * - `GET /health` answers `{ ok, schema }`.
  * - `POST /rpc` takes `{ method, args }` and answers `{ result }`: the pages'
  *   way to the store.
- * - `POST /tool` takes `{ name, args, session }` and answers `{ text }`: a
- *   session's tool call, relayed by the background page.
+ * - `POST /tool` takes `{ name, args, session }` and answers `{ text, items }`:
+ *   a session's tool call, relayed by the background page, with the items it
+ *   worked on.
  *
  * A refused call answers `{ error: { code, message } }` with 400, 404 or 409.
  *

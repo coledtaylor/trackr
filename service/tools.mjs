@@ -36,6 +36,8 @@ import { unshadowed } from './overview.mjs'
 /** @typedef {{ level: 'item', id: string } | { level: 'portfolio', portfolio: Portfolio } | { level: 'project', project: Project }} Named */
 /** @typedef {{ id: string, name: string, cwd: string }} Session */
 /** @typedef {{ now?: () => Date, timeZone?: string, home?: string, pathState?: (path: string) => PathState }} Format */
+/** @typedef {Pick<ItemSummary, 'uid' | 'id' | 'title' | 'status'>} WorkedOn an item a call worked on, with what a link to it says */
+/** @typedef {{ text: string, items: WorkedOn[] }} Answer what the session reads, and what it now works on */
 
 export const TOOL_NAMES = /** @type {const} */ (['find', 'get', 'create', 'update'])
 
@@ -43,6 +45,7 @@ const FIND_LIMIT = 25
 const FIND_MAX = 200
 const LOG_DEFAULT = 10
 const MAX_BATCH = 100
+const WORKED_ON_MOST = 5
 
 /**
  * @param {WorkStore} store
@@ -50,7 +53,7 @@ const MAX_BATCH = 100
  * @param {unknown} args
  * @param {Session} session
  * @param {Format} [format]
- * @returns {string}
+ * @returns {Answer}
  */
 export function runTool(store, name, args, session, format = {}) {
   const context = new Context(store, sessionOf(session), format)
@@ -58,9 +61,9 @@ export function runTool(store, name, args, session, format = {}) {
   if (typeof input !== 'object' || Array.isArray(input)) throw invalid('The arguments must be an object.')
   switch (name) {
     case 'find':
-      return find(context, /** @type {Record<string, unknown>} */ (input))
+      return { text: find(context, /** @type {Record<string, unknown>} */ (input)), items: [] }
     case 'get':
-      return get(context, /** @type {Record<string, unknown>} */ (input))
+      return { text: get(context, /** @type {Record<string, unknown>} */ (input)), items: [] }
     case 'create':
       return create(context, /** @type {Record<string, unknown>} */ (input))
     case 'update':
@@ -801,6 +804,7 @@ const STAGE_FIELDS = ['title', 'goal', 'items']
  *
  * @param {Context} context
  * @param {Record<string, unknown>} args
+ * @returns {Answer}
  */
 function create(context, args) {
   only(args, ['items'], 'create')
@@ -819,8 +823,9 @@ function create(context, args) {
     ]
     // A new project's folder may hold the session's: work it out again.
     if (groups.project.length > 0) context.hereCache = undefined
-    if (groups.item.length > 0) lines.push(createItems(context, groups.item))
-    return lines.join('\n')
+    if (groups.item.length === 0) return { text: lines.join('\n'), items: [] }
+    const { reply, items } = createItems(context, groups.item)
+    return { text: [...lines, reply].join('\n'), items: workedOn(context.store, items, topmost(items)) }
   })
 }
 
@@ -925,6 +930,7 @@ function refusedAt(where, fn) {
  *
  * @param {Context} context
  * @param {CreateInput[]} inputs
+ * @returns {{ reply: string, items: Item[] }}
  */
 function createItems(context, inputs) {
   const { store, session } = context
@@ -998,7 +1004,8 @@ function createItems(context, inputs) {
 
   // A plan made before a later stage put more in it is read again.
   const finalPlans = [...plans.keys()].map((uid) => store.planOf(uid))
-  return createReply(context, made.map(({ uid }) => store.getItem(uid, { logLimit: 0 })), finalPlans)
+  const items = made.map(({ uid }) => store.getItem(uid, { logLimit: 0 }))
+  return { reply: createReply(context, items, finalPlans), items }
 }
 
 /**
@@ -1176,6 +1183,7 @@ const OWNER_UPDATE_FIELDS = ['id', 'references']
  *
  * @param {Context} context
  * @param {Record<string, unknown>} args
+ * @returns {Answer}
  */
 function update(context, args) {
   only(args, ['items'], 'update')
@@ -1188,9 +1196,12 @@ function update(context, args) {
     const notes = []
     /** @type {Map<string, ItemSummary>} */
     const ready = new Map()
+    /** @type {Set<number>} */
+    const updated = new Set()
     inputs.forEach((input, index) => {
       const result = updateOne(context, input, `items[${index}]`)
       lines.push(result.line)
+      if (result.uid !== null) updated.add(result.uid)
       if (result.note) notes.push(result.note)
       for (const item of result.ready) ready.set(item.id, item)
     })
@@ -1202,7 +1213,8 @@ function update(context, args) {
     if (stillReady.length > 0) {
       lines.push(`Now ready: ${stillReady.map((item) => `${item.id} (${context.project(item.project.uid).name})`).join(', ')}`)
     }
-    return [...lines, ...notes].join('\n')
+    const items = [...updated].map((uid) => store.getItem(uid, { logLimit: 0 }))
+    return { text: [...lines, ...notes].join('\n'), items: workedOn(store, items, items) }
   })
 }
 
@@ -1210,7 +1222,7 @@ function update(context, args) {
  * @param {Context} context
  * @param {Record<string, unknown>} input
  * @param {string} where
- * @returns {{ line: string, note: string | null, ready: ItemSummary[] }}
+ * @returns {{ uid: number | null, line: string, note: string | null, ready: ItemSummary[] }} uid: the item; null for a portfolio or project
  */
 function updateOne(context, input, where) {
   const { store, session } = context
@@ -1330,13 +1342,18 @@ function updateOne(context, input, where) {
     store.claim(before.uid, session)
   }
 
-  if (parts.length === 0) return { line: `${before.id} unchanged`, note: null, ready: [] }
+  if (parts.length === 0) return { uid: before.uid, line: `${before.id} unchanged`, note: null, ready: [] }
 
   const summary = parts.filter((part) => part !== 'log +1').join(SEP)
   const text = logged ? (summary ? `${logged.text}${SEP}${summary}` : logged.text) : summary
   store.appendLog(before.uid, { text, by: session.name, ref: logged?.ref })
 
-  return { line: `${before.id} ${parts.join(SEP)}`, note: notes.length > 0 ? notes.join('\n') : null, ready: finished ? store.readyDependents(before.uid) : [] }
+  return {
+    uid: before.uid,
+    line: `${before.id} ${parts.join(SEP)}`,
+    note: notes.length > 0 ? notes.join('\n') : null,
+    ready: finished ? store.readyDependents(before.uid) : []
+  }
 }
 
 /**
@@ -1346,7 +1363,7 @@ function updateOne(context, input, where) {
  * @param {Context} context
  * @param {Record<string, unknown>} input
  * @param {Exclude<Named, { level: 'item' }>} named
- * @returns {{ line: string, note: null, ready: ItemSummary[] }}
+ * @returns {{ uid: null, line: string, note: null, ready: ItemSummary[] }}
  */
 function updateOwner(context, input, named) {
   const label = named.level === 'portfolio' ? named.portfolio.key : `${named.project.portfolio.key}/${named.project.name}`
@@ -1354,7 +1371,7 @@ function updateOwner(context, input, named) {
   /** @type {RefOwner} */
   const owner = named.level === 'portfolio' ? { portfolio: named.portfolio.uid } : { project: named.project.uid }
   const parts = input.references === undefined ? [] : applyReferences(context, owner, input.references, `${label}.references`)
-  return { line: parts.length > 0 ? `${label} ${parts.join(SEP)}` : `${label} unchanged`, note: null, ready: [] }
+  return { uid: null, line: parts.length > 0 ? `${label} ${parts.join(SEP)}` : `${label} unchanged`, note: null, ready: [] }
 }
 
 /**
@@ -1380,6 +1397,40 @@ function applyCriteria(store, uid, value, where) {
     for (const n of numbers) store.removeCriterion(uid, n)
   }
   if (ac.add !== undefined) store.addCriteria(uid, stringList(ac.add, `${where}.ac.add`))
+}
+
+// -----------------------------------------------------------------------------
+// What a call worked on
+
+/**
+ * The items a call worked on, for the links it leaves in its session: the one
+ * all of them are under when there is one, itself among them or their tasks'
+ * epic, else `each` of them, the first five.
+ *
+ * @param {WorkStore} store
+ * @param {Item[]} items what the call made or changed
+ * @param {Item[]} each
+ * @returns {WorkedOn[]}
+ */
+function workedOn(store, items, each) {
+  const top = topmost(items)
+  const epic = top[0]?.epic
+  /** @type {Item[]} */
+  let shown
+  if (top.length === 1) shown = top
+  else if (epic && top.every((item) => item.epic?.id === epic.id)) shown = [store.getItem(epic.id, { logLimit: 0 })]
+  else shown = each.slice(0, WORKED_ON_MOST)
+  return shown.map(({ uid, id, title, status }) => ({ uid, id, title, status }))
+}
+
+/**
+ * The items whose epic or initiative is not among them too.
+ *
+ * @param {Item[]} items
+ */
+function topmost(items) {
+  const ids = new Set(items.map((item) => item.id))
+  return items.filter((item) => !(item.epic && ids.has(item.epic.id)) && !(item.initiative && ids.has(item.initiative.id)))
 }
 
 // -----------------------------------------------------------------------------

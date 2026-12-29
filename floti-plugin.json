@@ -99,7 +99,8 @@
               "description": "At most this many lines. Default 25."
             }
           }
-        }
+        },
+        "readOnly": true
       },
       "get": {
         "description": "Everything about one or more items: status, project and folder, session, the stage it is in, dependencies, links, description, references (its own, then the key ones of its epic, initiative, project and portfolio), acceptance criteria (numbered), where it stands (done, left, next) and the latest log lines. An epic also lists its tasks by project with their stages; an initiative lists its epics and its sequence, stage by stage, with what is in no stage and what the order puts before something it waits on. A portfolio key or project name gives its projects or folders, its open initiatives, its open work and its references.",
@@ -121,7 +122,8 @@
           "required": [
             "ids"
           ]
-        }
+        },
+        "readOnly": true
       },
       "create": {
         "description": "Creates portfolios, projects, initiatives, epics and tasks in one call and replies with their keys and IDs. Portfolios are made first, then projects, then the items, so an item can name a project made in the same call. A portfolio (kind portfolio: key, name, description) starts with the default statuses and priorities. A project (kind project: portfolio, name, colour, folders) goes in the portfolio whose key it names; a session started in one of its folders lands in it. An initiative groups connected epics across projects; an epic names its initiative, a task its epic. Items can name each other by a temporary ref before they have IDs: initiative, epic, waitsOn and a stage's items take a ref or an ID. stages gives an initiative (or an epic outside one) its sequence; stage puts one epic or task in a stage of its sequence. project defaults to the epic's or initiative's, then to this session's folder's project. status and priority default to the portfolio's defaults.",

@@ -18,7 +18,13 @@ const agent = { id: 'sess-1', name: 'planner', cwd: APP }
  * @param {string} name
  * @param {unknown} args
  */
-const call = (name, args) => runTool(store, name, args, agent, { now: () => new Date(at), timeZone: 'UTC', home: HOME, pathState: () => 'present' })
+const answer = (name, args) => runTool(store, name, args, agent, { now: () => new Date(at), timeZone: 'UTC', home: HOME, pathState: () => 'present' })
+
+/**
+ * @param {string} name
+ * @param {unknown} args
+ */
+const call = (name, args) => answer(name, args).text
 
 beforeEach(() => {
   at = Date.parse('2026-11-02T14:00:00.000Z')
@@ -183,5 +189,68 @@ describe('initiatives and sequences through the tools', () => {
     )
     assert.throws(() => call('create', { items: [{ title: 'T', stages: [] }] }), /items\[0\]: FL-1 is a task\. A sequence belongs to an initiative, or to an epic outside one/)
     assert.throws(() => call('create', { items: [{ kind: 'epic', title: 'E', stage: 1 }] }), /items\[0\]: FL-1 is in no initiative, so it is in no stage/)
+  })
+})
+
+describe('the items a call worked on, which its session gets links to', () => {
+  /**
+   * @param {string} name
+   * @param {unknown} args
+   */
+  const worked = (name, args) => answer(name, args).items.map((item) => item.id)
+  const seven = Array.from({ length: 7 }, (_, n) => ({ title: `Task ${n + 1}` }))
+
+  test('find and get work on none', () => {
+    call('create', PLAN)
+    assert.deepEqual(worked('find', {}), [])
+    assert.deepEqual(worked('get', { ids: ['FL-1', 'FL-4', 'FL', 'App'] }), [])
+  })
+
+  test('a plan is the initiative or the epic made in it', () => {
+    assert.deepEqual(worked('create', PLAN), ['FL-1'])
+    assert.deepEqual(worked('create', { items: [{ ref: 'e', kind: 'epic', title: 'E' }, ...seven.map((task) => ({ ...task, epic: 'e' }))] }), ['FL-9'])
+  })
+
+  test('an epic made beside loose tasks is there with them, its own tasks are not', () => {
+    const items = [{ title: 'In it', epic: 'e' }, { ref: 'e', kind: 'epic', title: 'E' }, { title: 'Loose' }]
+    assert.deepEqual(worked('create', { items }), ['FL-2', 'FL-3'])
+  })
+
+  test('tasks made in an epic that was there are that epic, and one is itself', () => {
+    call('create', { items: [{ kind: 'epic', title: 'E' }] })
+    assert.deepEqual(worked('create', { items: [{ title: 'A', epic: 'FL-1' }, { title: 'B', epic: 'FL-1' }] }), ['FL-1'])
+    assert.deepEqual(worked('create', { items: [{ title: 'C', epic: 'FL-1' }] }), ['FL-4'])
+  })
+
+  test('tasks that share nothing are each there, the first five', () => {
+    assert.deepEqual(worked('create', { items: seven }), ['FL-1', 'FL-2', 'FL-3', 'FL-4', 'FL-5'])
+    const items = seven.map((_, n) => ({ id: `FL-${7 - n}`, log: 'Looked at' }))
+    assert.deepEqual(worked('update', { items }), ['FL-7', 'FL-6', 'FL-5', 'FL-4', 'FL-3'])
+  })
+
+  test('an update of one item is that item, as it is after the call', () => {
+    call('create', PLAN)
+    const { items } = answer('update', { items: [{ id: 'FL-4', status: 'In progress', title: 'Sessions, hosted' }] })
+    assert.deepEqual(items, [{ uid: store.getItem('FL-4').uid, id: 'FL-4', title: 'Sessions, hosted', status: store.getItem('FL-4').status }])
+    assert.equal(items[0].status.name, 'In progress')
+    // Named twice, or with nothing to change, it is still the one.
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-4', log: 'One' }, { id: 'FL-4', log: 'Two' }] }), ['FL-4'])
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-4' }] }), ['FL-4'])
+  })
+
+  test('an update of several is their epic when all are of it, else each', () => {
+    call('create', PLAN)
+    const log = 'Looked at'
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-4', log }, { id: 'FL-5', log }] }), ['FL-2'])
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-4', log }, { id: 'FL-2', log }] }), ['FL-2'])
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-4', log }, { id: 'FL-6', log }] }), ['FL-4', 'FL-6'])
+    assert.deepEqual(worked('update', { items: [{ id: 'FL-2', log }, { id: 'FL-4', log }, { id: 'FL-6', log }] }), ['FL-2', 'FL-4', 'FL-6'])
+  })
+
+  test('portfolios and projects are not items', () => {
+    assert.deepEqual(worked('create', { items: [{ kind: 'portfolio', key: 'NW', name: 'Newco' }, { kind: 'project', portfolio: 'NW', name: 'Shop' }] }), [])
+    const references = { add: [{ target: 'https://example.com/spec', use: 'Read before any work' }] }
+    assert.deepEqual(worked('update', { items: [{ id: 'FL', references }, { id: 'NW/Shop', references }] }), [])
+    assert.deepEqual(worked('create', { items: [{ kind: 'project', portfolio: 'NW', name: 'Till' }, { project: 'Till', title: 'T' }] }), ['NW-1'])
   })
 })

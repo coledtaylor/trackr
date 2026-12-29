@@ -1328,6 +1328,18 @@ export class WorkStore {
   }
 
   /**
+   * The items changed since a moment, the latest last. One changed at that
+   * very moment is among them.
+   *
+   * @param {string} since as an item's `updatedAt`
+   * @returns {ItemSummary[]}
+   */
+  changedItems(since) {
+    if (typeof since !== 'string') throw invalid('since must be a time.')
+    return this.summaries('WHERE i.updated_at >= ? ORDER BY i.updated_at, i.id', [since])
+  }
+
+  /**
    * Everything the portfolio view shows: the portfolio with its projects, the
    * stat cards, its initiatives with where their sequences stand, the epics
    * counted per project, and the tasks in progress and waiting on another

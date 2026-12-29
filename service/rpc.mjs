@@ -31,6 +31,7 @@ export const RPC_METHODS = /** @type {const} */ ([
   'updateItem',
   'deleteItem',
   'findItems',
+  'changedItems',
   'portfolioOverview',
   'projectOverview',
   'itemOverview',
@@ -94,12 +95,13 @@ export function dispatch(store, request) {
 
 /**
  * Runs one session's tool call: `{ name, args, session }`, as the background
- * page relays it. Answers `{ text }`, the reply the session reads.
+ * page relays it. Answers `{ text, items }`: the reply the session reads, and
+ * the items a write worked on, which the session gets links to.
  *
  * @param {import('./store.mjs').WorkStore} store
  * @param {unknown} request
  * @param {import('./tools.mjs').Format} [format]
- * @returns {{ status: number, body: { text: string } | { error: { code: string, message: string } } }}
+ * @returns {{ status: number, body: import('./tools.mjs').Answer | { error: { code: string, message: string } } }}
  */
 export function dispatchTool(store, request, format) {
   if (typeof request !== 'object' || request === null) return failure(400, 'invalid', 'The request must be a JSON object.')
@@ -108,7 +110,7 @@ export function dispatchTool(store, request, format) {
     return failure(400, 'invalid', `There is no tool ${String(name)}.`)
   }
   try {
-    return { status: 200, body: { text: runTool(store, name, args, /** @type {any} */ (session), format) } }
+    return { status: 200, body: runTool(store, name, args, /** @type {any} */ (session), format) }
   } catch (error) {
     if (error instanceof WorkError) {
       const status = error.code === 'not-found' ? 404 : error.code === 'conflict' ? 409 : 400

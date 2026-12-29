@@ -1,4 +1,5 @@
 /// <reference types="@floti-dev/plugin-sdk/global" />
+/// <reference path="./floti-links.d.ts" />
 /**
  * The pages' way to the Trackr service and to each other.
  *
@@ -220,7 +221,32 @@ export function openProject(project, how = {}) {
  * @param {OpenHow} [how]
  */
 export function openItem(item, how = {}) {
-  return openView({ kind: 'item', uid: item.uid }, itemTitle(item), how)
+  return openView(itemParams(item.uid), itemTitle(item), how)
+}
+
+/**
+ * The view tab's parameters for an item. A link to the item in a session has
+ * the same, so it opens the tab `openItem` does.
+ *
+ * @param {number} uid
+ * @returns {{ kind: ViewKind, uid: number }}
+ */
+export function itemParams(uid) {
+  return { kind: 'item', uid }
+}
+
+/**
+ * Takes a deleted item's link out of the sessions that have one. A Floti
+ * without links has none.
+ *
+ * @param {number} uid
+ */
+export async function unlinkItem(uid) {
+  try {
+    await floti.links?.remove('view', itemParams(uid))
+  } catch (error) {
+    console.error('trackr: could not take away the links to a deleted item', error)
+  }
 }
 
 /**

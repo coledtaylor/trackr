@@ -41,7 +41,7 @@ const elsewhere = { id: 'sess-x', name: 'elsewhere', cwd: join(HOME, 'Downloads'
  * @param {{ id: string, name: string, cwd: string }} session
  * @param {(path: string) => import('../service/folders.mjs').PathState} [pathState] the files under HOME are made up, so they count as there
  */
-const call = (name, args, session, pathState = () => 'present') => runTool(store, name, args, session, { now: time.now, timeZone: 'UTC', home: HOME, pathState })
+const call = (name, args, session, pathState = () => 'present') => runTool(store, name, args, session, { now: time.now, timeZone: 'UTC', home: HOME, pathState }).text
 
 beforeEach(() => {
   time = clock()
@@ -910,11 +910,14 @@ describe('references', () => {
 })
 
 describe('the service route', () => {
-  test('answers text, and refusals with their status', () => {
+  test('answers text with the items worked on, and refusals with their status', () => {
     const format = { now: time.now, timeZone: 'UTC', home: HOME }
     assert.deepEqual(dispatchTool(store, { name: 'create', args: { items: [{ title: 'Over HTTP' }] }, session: s3 }, format), {
       status: 200,
-      body: { text: 'TC-1 Over HTTP (Desktop)' }
+      body: {
+        text: 'TC-1 Over HTTP (Desktop)',
+        items: [{ uid: store.getItem('TC-1').uid, id: 'TC-1', title: 'Over HTTP', status: store.getItem('TC-1').status }]
+      }
     })
     assert.deepEqual(dispatchTool(store, { name: 'get', args: { ids: ['TC-2'] }, session: s3 }, format), {
       status: 404,
