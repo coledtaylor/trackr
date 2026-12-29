@@ -7,7 +7,7 @@
  * It reads again when it comes on screen, when the header's Refresh is
  * pressed, and when another page of the plugin (a tab, or the background page
  * after a session's write) says the data changed. Tabs tell it what they show,
- * so the row for what is on screen is marked.
+ * and it keeps asking them, so the row for what is on screen is marked.
  *
  * On a phone it is a page: its rows say in words what tooltips say on the
  * desktop, and a project is added on its portfolio's page.
@@ -18,6 +18,7 @@ import { PORTFOLIO_KEY, defaultProject, exactIdFirst, openCount, suggestKey, tim
 import { lastProject, taskChoices, taskForm } from './shared/new-task.js'
 import { markSession } from './shared/sessions.js'
 import { isTouch } from './shared/touch.js'
+import { ASK_EVERY_MS, ViewingTabs } from './shared/viewing.js'
 import { announceChange, listen, openItem, openPortfolio, openProject, openWorkflow, opens, post, rpc } from './shared/work.js'
 
 /**
@@ -26,7 +27,6 @@ import { announceChange, listen, openItem, openPortfolio, openProject, openWorkf
  * @typedef {import('./shared/types.js').Project} Project
  * @typedef {import('./shared/types.js').ItemSummary} ItemSummary
  * @typedef {import('./shared/types.js').FindResult} FindResult
- * @typedef {import('./shared/logic.js').Viewing} Viewing
  */
 
 const DOING_LIMIT = 200
@@ -54,8 +54,8 @@ const state = {
   collapsed: new Set(stored('collapsed', /** @type {number[]} */ ([]))),
   /** Whether the user folded In Flight. */
   inFlightFolded: stored('inFlightFolded', false),
-  /** What each of the plugin's tabs on screen shows, by tab. */
-  viewing: /** @type {Map<string, Viewing & { at: number }>} */ (new Map())
+  /** What the plugin's tabs on screen show. */
+  viewing: new ViewingTabs()
 }
 
 // ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ function findResults() {
   const counted = total > items.length ? `first ${items.length} of ${total}` : String(total)
   return [
     el('div', { class: 'cap-row' }, [el('span', { class: 'work-cap', text: 'Found' }), el('span', { class: 'work-grow' }), el('span', { class: 'cap-note', text: counted })]),
-    ...items.map((item) => itemRow(item, { showProject: true, current: isViewing('item', item.uid), onOpen: (how) => openItem(item, how) }))
+    ...items.map((item) => itemRow(item, { showProject: true, current: state.viewing.shows('item', item.uid), onOpen: (how) => openItem(item, how) }))
   ]
 }
 
@@ -177,7 +177,7 @@ function doingCard(item) {
     {
       class: 'dn',
       title: `${item.id} ${item.title}\n${item.status.name} · ${item.portfolio.key} ${item.project.name}${session ? `\n${session.name}${activeAt ? `, last active ${activeAt}` : ''}` : ''}`,
-      attrs: { type: 'button', 'aria-current': isViewing('item', item.uid) ? 'true' : null },
+      attrs: { type: 'button', 'aria-current': state.viewing.shows('item', item.uid) ? 'true' : null },
       on: opens((how) => openItem(item, how))
     },
     [
@@ -235,7 +235,7 @@ function portfolioTree(portfolios) {
 function portfolioRows(portfolio, keyWidth) {
   const open = !state.collapsed.has(portfolio.uid)
   const count = openCount(portfolio)
-  const row = el('div', { class: 'prow', attrs: { 'aria-current': isViewing('portfolio', portfolio.uid) ? 'true' : null } }, [
+  const row = el('div', { class: 'prow', attrs: { 'aria-current': state.viewing.shows('portfolio', portfolio.uid) ? 'true' : null } }, [
     el(
       'button',
       {
@@ -303,7 +303,7 @@ function initiativeRow(initiative) {
     {
       class: 'jrow jrow-initiative',
       title: `${initiative.id} ${initiative.title} · ${initiative.status.name}`,
-      attrs: { type: 'button', 'aria-current': isViewing('item', initiative.uid) ? 'true' : null },
+      attrs: { type: 'button', 'aria-current': state.viewing.shows('item', initiative.uid) ? 'true' : null },
       on: opens((how) => openItem(initiative, how))
     },
     [el('span', { class: 'jrow-icon' }, [lineIcon(ICONS.initiative, 11, 2)]), el('span', { class: 'work-ellip work-grow', text: initiative.title })]
@@ -317,7 +317,7 @@ function projectRow(project) {
     {
       class: 'jrow',
       title: project.folders.length > 0 ? `${project.name}\n${project.folders.join('\n')}` : project.name,
-      attrs: { type: 'button', 'aria-current': isViewing('project', project.uid) ? 'true' : null },
+      attrs: { type: 'button', 'aria-current': state.viewing.shows('project', project.uid) ? 'true' : null },
       on: opens((how) => openProject(project, how))
     },
     [
@@ -352,23 +352,6 @@ function foldInFlight(folded) {
   // Drawing again replaced the heading that had the focus.
   const heading = /** @type {HTMLElement | null} */ (list.querySelector('.cap-fold'))
   heading?.focus({ preventScroll: true })
-}
-
-// ---------------------------------------------------------------------------
-// What the tabs show
-
-/**
- * @param {Viewing['kind']} kind
- * @param {number} uid
- */
-function isViewing(kind, uid) {
-  for (const view of state.viewing.values()) if (view.kind === kind && view.uid === uid) return true
-  return false
-}
-
-/** Tabs on screen, the most recently shown first. */
-function viewingNow() {
-  return [...state.viewing.values()].sort((a, b) => b.at - a.at)
 }
 
 // ---------------------------------------------------------------------------
@@ -445,7 +428,7 @@ async function openTask() {
     }
     return
   }
-  const projectUid = /** @type {number} */ (defaultProject(projects, viewingNow(), lastProject()))
+  const projectUid = /** @type {number} */ (defaultProject(projects, state.viewing.latestFirst(), lastProject()))
   let choices
   try {
     choices = await taskChoices(projects.find((project) => project.uid === projectUid)?.portfolio.uid ?? projects[0].portfolio.uid)
@@ -699,20 +682,15 @@ listen((message) => {
   if (message.type === 'changed') {
     void refresh()
   } else if (message.type === 'view') {
-    if (message.visible) {
-      state.viewing.set(message.tab, {
-        kind: message.kind,
-        uid: message.uid,
-        portfolio: message.portfolio,
-        project: message.project,
-        at: message.at
-      })
-    } else {
-      state.viewing.delete(message.tab)
-    }
-    render()
+    const { tab, kind, uid, portfolio, project, at } = message
+    if (state.viewing.heard(tab, message.visible ? { kind, uid, portfolio, project, at } : null)) render()
   }
 })
+
+function askTabs() {
+  if (state.viewing.asking()) render()
+  post({ type: 'who' })
+}
 
 floti.on('action', ({ id }) => {
   if (id === 'new') void openTask()
@@ -723,5 +701,9 @@ floti.on('visibility', (visible) => {
   if (visible) void refresh()
 })
 
-post({ type: 'who' })
+setInterval(() => {
+  if (floti.visible && state.viewing.size > 0) askTabs()
+}, ASK_EVERY_MS)
+
+askTabs()
 void refresh()
