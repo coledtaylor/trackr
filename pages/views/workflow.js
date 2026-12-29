@@ -12,7 +12,7 @@ import { ICONS, el, lineIcon, priorityGlyph, redraw, selectFace, statusIcon, swa
 import { PORTFOLIO_KEY, STATUS_GROUPS, moved, priorityMark, replacementStatus, statusOrder, statusesByGroup } from '../shared/logic.js'
 import { dragHandle } from '../shared/sortable.js'
 import { isTouch, withKeys } from '../shared/touch.js'
-import { announceChange, openPortfolio, openProject, opens, rpc, takeFocus } from '../shared/work.js'
+import { announceChange, openPortfolio, openProject, opens, rpc, takeFocus, unlinkItems } from '../shared/work.js'
 import { button, createEditing, editorActions, iconButton, lineField, rowActions } from './edit.js'
 
 /**
@@ -733,6 +733,8 @@ export function createWorkflowView(root, uid, host) {
   async function deletePortfolio(settings) {
     const { portfolio } = settings
     const projects = portfolio.projects.length
+    /** @type {number[]} */
+    let items = []
     const ran = await confirmDanger({
       title: `Delete ${portfolio.name}`,
       meta: portfolio.key,
@@ -742,9 +744,12 @@ export function createWorkflowView(root, uid, host) {
       ],
       typeToConfirm: portfolio.key,
       confirm: 'Delete portfolio',
-      run: () => rpc('deletePortfolio', portfolio.uid)
+      run: async () => {
+        items = await rpc('deletePortfolio', portfolio.uid)
+      }
     })
     if (ran) {
+      void unlinkItems(items)
       toast(`Deleted ${portfolio.name}`)
       written()
     }

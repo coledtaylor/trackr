@@ -128,7 +128,12 @@ describe('portfolios', () => {
     const task = store.createItem({ project: 'Reporting API', epic: epic.id, title: 'Task', criteria: ['a'] })
     store.addDependency(task.id, epic.id)
     store.appendLog(task.id, { text: 'did a thing', by: 's1' })
-    store.deletePortfolio('TC')
+    store.createPortfolio({ key: 'NW', name: 'Newco' })
+    store.createProject({ portfolio: 'NW', name: 'Shop' })
+    const kept = store.createItem({ project: 'Shop', title: 'In another portfolio' })
+    // Its answer is the items that went, whose links in sessions the page takes away.
+    assert.deepEqual(store.deletePortfolio('TC').sort(), [epic.uid, task.uid])
+    assert.deepEqual(store.deletePortfolio('NW'), [kept.uid])
     assert.deepEqual(store.listPortfolios(), [])
     assert.equal(Number(store.db.prepare('SELECT count(*) AS n FROM log').get()?.n), 0)
   })

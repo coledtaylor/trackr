@@ -370,3 +370,26 @@ describe('find', () => {
     assert.throws(() => store.findItems({ epic: 'TC-3' }), /is a task, not an epic/)
   })
 })
+
+describe('changedItems', () => {
+  test('lists what changed since a moment, the latest last, with that moment in it', () => {
+    const store = tidecast()
+    const [one, two, three] = ['One', 'Two', 'Three'].map((title) => store.createItem({ project: 'Desktop', title }))
+    assert.deepEqual(store.changedItems(two.updatedAt).map((item) => item.id), [two.id, three.id])
+
+    const { item } = store.updateItem(one.id, { status: 'In progress', title: 'Uno' })
+    const changed = store.changedItems(item.updatedAt)
+    assert.deepEqual(changed, [item])
+    assert.deepEqual([changed[0].title, changed[0].status.name], ['Uno', 'In progress'])
+    assert.throws(() => store.changedItems(/** @type {any} */ (undefined)), { code: 'invalid' })
+  })
+
+  test('has the items a deleted status moved to another', () => {
+    const store = tidecast()
+    const status = store.addStatus('TC', { name: 'On hold', group: 'active' })
+    const held = store.createItem({ project: 'Desktop', title: 'Held', status: status.uid })
+    const other = store.createItem({ project: 'Desktop', title: 'Other' })
+    store.deleteStatus(status.uid, { replaceWith: 'Backlog' })
+    assert.deepEqual(store.changedItems(other.updatedAt).map((item) => [item.id, item.status.name]), [[other.id, 'Backlog'], [held.id, 'Backlog']])
+  })
+})

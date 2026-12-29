@@ -217,7 +217,7 @@ describe('editItem', () => {
     )
     store.addCriteria(task.id, ['Gone from the Views tab'])
     store.setCriteriaDone(task.id, [1], true)
-    const text = runTool(store, 'get', { ids: [task.id] }, { id: 's2', name: 'reader', cwd: '/nowhere' }, { home: '/nowhere', timeZone: 'UTC' })
+    const { text } = runTool(store, 'get', { ids: [task.id] }, { id: 's2', name: 'reader', cwd: '/nowhere' }, { home: '/nowhere', timeZone: 'UTC' })
     assert.match(text, /Deleting a view keeps its history/)
     assert.match(text, /High/)
     assert.match(text, new RegExp(`epic ${epic.id} Saved views`))
