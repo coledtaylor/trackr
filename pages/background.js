@@ -54,7 +54,7 @@ for (const name of TOOLS) {
 
 let badgeSeq = 0
 
-/** The badge is the number of tasks the panel lists under Doing now: active and not blocked, across every portfolio. */
+/** The badge is the number of tasks the panel lists under In Flight: active and not blocked, across every portfolio. */
 async function updateBadge() {
   const seq = ++badgeSeq
   try {

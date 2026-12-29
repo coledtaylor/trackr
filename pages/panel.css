@@ -91,6 +91,36 @@ body {
   padding-top: 12px;
 }
 
+/* A heading that folds its section: the whole row is the button. */
+.cap-fold {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--floti-radius-well);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cap-fold:hover {
+  background: var(--floti-hover);
+}
+
+/* As wide as a portfolio's chevron, and in line with it. */
+.cap-chev {
+  width: 22px;
+  flex-shrink: 0;
+  margin: 0 2px 0 -4px;
+  display: grid;
+  place-items: center;
+  color: var(--floti-fg-subtle);
+}
+
+.cap-fold:hover .cap-chev {
+  color: var(--floti-fg);
+}
+
 .cap-note {
   font-size: 10.5px;
   color: var(--floti-fg-subtle);
@@ -102,7 +132,7 @@ body {
   color: var(--floti-fg-subtle);
 }
 
-/* Doing now */
+/* In Flight */
 
 .dn {
   width: 100%;
@@ -501,6 +531,15 @@ body {
 :root[data-touch] .cap-row {
   min-height: 32px;
   padding: 4px 0;
+}
+
+:root[data-touch] .cap-fold {
+  min-height: var(--work-touch);
+}
+
+:root[data-touch] .cap-chev {
+  width: var(--work-touch);
+  margin: 0 -8px 0 -4px;
 }
 
 :root[data-touch] .cap-row.later {

@@ -52,6 +52,8 @@ const state = {
   findError: null,
   /** Portfolio uids the user folded. */
   collapsed: new Set(stored('collapsed', /** @type {number[]} */ ([]))),
+  /** Whether the user folded In Flight. */
+  inFlightFolded: stored('inFlightFolded', false),
   /** What each of the plugin's tabs on screen shows, by tab. */
   viewing: /** @type {Map<string, Viewing & { at: number }>} */ (new Map())
 }
@@ -116,7 +118,7 @@ function render() {
     fill(list, findResults())
     return
   }
-  fill(list, [...doingNow(state.doing), ...portfolioTree(state.portfolios)])
+  fill(list, [...inFlight(state.doing), ...portfolioTree(state.portfolios)])
 }
 
 /** @param {string} message */
@@ -141,15 +143,28 @@ function findResults() {
 }
 
 /** @param {FindResult} doing */
-function doingNow(doing) {
-  const head = el('div', { class: 'cap-row' }, [
-    el('span', { class: 'work-cap', text: 'Doing now' }),
-    el('span', { class: 'work-grow' }),
-    el('span', { class: 'cap-note', text: 'all portfolios' })
-  ])
-  if (doing.items.length === 0) return [head, el('p', { class: 'quiet', text: 'Nothing in progress.' })]
+function inFlight(doing) {
+  const open = !state.inFlightFolded
+  const head = el(
+    'button',
+    {
+      class: 'cap-row cap-fold',
+      title: `${open ? 'Fold' : 'Unfold'} In Flight: ${plural(doing.total, 'task')} across all portfolios`,
+      attrs: { type: 'button', 'aria-expanded': open ? 'true' : 'false' },
+      on: { click: () => foldInFlight(open) }
+    },
+    [
+      el('span', { class: 'work-cap', text: 'In Flight' }),
+      el('span', { class: 'count', text: String(doing.total) }),
+      el('span', { class: 'work-grow' }),
+      el('span', { class: 'cap-note', text: 'all portfolios' }),
+      el('span', { class: 'cap-chev' }, [lineIcon(open ? ICONS.chevronDown : ICONS.chevronRight, 12, 2)])
+    ]
+  )
+  if (!open) return [head]
+  if (doing.items.length === 0) return [head, el('p', { class: 'quiet', text: 'Nothing in flight.' })]
   const cards = doing.items.map(doingCard)
-  const more = doing.total > doing.items.length ? el('p', { class: 'quiet', text: `${doing.total - doing.items.length} more in progress.` }) : null
+  const more = doing.total > doing.items.length ? el('p', { class: 'quiet', text: `${doing.total - doing.items.length} more in flight.` }) : null
   return [head, ...cards, more]
 }
 
@@ -327,6 +342,16 @@ function setCollapsed(uid, collapsed) {
   else state.collapsed.delete(uid)
   store('collapsed', [...state.collapsed])
   render()
+}
+
+/** @param {boolean} folded */
+function foldInFlight(folded) {
+  state.inFlightFolded = folded
+  store('inFlightFolded', folded)
+  render()
+  // Drawing again replaced the heading that had the focus.
+  const heading = /** @type {HTMLElement | null} */ (list.querySelector('.cap-fold'))
+  heading?.focus({ preventScroll: true })
 }
 
 // ---------------------------------------------------------------------------
